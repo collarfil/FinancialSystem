@@ -1,0 +1,125 @@
+﻿@page "/reports/combined-payroll"
+@using FinancialSystemApp.Services
+@using FinancialSystemApp.ViewModels
+@using Microsoft.EntityFrameworkCore
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@inject FinancialDbContext Db
+@inject IReportService ReportService
+
+<h3>CombinedPayroll</h3>
+
+<div>
+    <label>From Date: </label>
+    <input type="date" @bind="fromDate" class="form-control" />
+    <label>To Date: </label>
+    <input type="date" @bind="toDate"class="form-control" />
+    <button @onclick="LoadPayroll" disabled="@(isLoading)" class="btn btn-primary">Load Payroll</button>
+    <button @onclick="ExportToPdf" disabled="@(payroll == null || isLoading)" class="btn btn-danger">Export to PDF</button>
+</div>
+
+@if (isLoading)
+{
+    <p>Loading...</p>
+}
+else if (errorMessage != null)
+{
+    <p style="color: red;">@errorMessage</p>
+}
+else if (payroll == null)
+{
+    <p>Select a date range and click "Load Payroll" to view data.</p>
+}
+else if (payroll.Count == 0)
+{
+    <p>No payroll data found for the selected date range.</p>
+}
+else
+{
+    <table class="table table-striped table-bordered">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Campus Name</th>
+                <th>Basic</th>
+                <th>Allowances</th>
+                <th>Gross</th>
+                <th>Deductions</th>
+                <th>Net Pay</th>
+                <th>Pay Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in payroll)
+            {
+                <tr>
+                    <td>@item.Name</td>
+                    <td>@item.CampusName</td>
+                    <td>@item.Basic.ToString("C")</td>
+                    <td>@item.Allowances.ToString("C")</td>
+                    <td>@item.Gross.ToString("C")</td>
+                    <td>@item.Deductions.ToString("C")</td>
+                    <td>@item.NetPay.ToString("C")</td>
+                    
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private DateTime fromDate = DateTime.Today.AddMonths(-1);
+    private DateTime toDate = DateTime.Today;
+    private List<CombinedPayrollViewModel> payroll;
+    private bool isLoading = false;
+    private string errorMessage;
+
+    private async Task LoadPayroll()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            payroll = await ReportService.GetCombinedPayrollAsync(fromDate, toDate);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading payroll: {ex.Message}";
+            payroll = null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ExportToPdf()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            var pdfBytes = await ReportService.GenerateCombinedPayrollPdfAsync(fromDate, toDate);
+            var fileName = $"CombinedPayroll_{fromDate:yyyyMMdd}_{toDate:yyyyMMdd}.pdf";
+            var outputDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Payslips");
+            if (!Directory.Exists(outputDirectory))
+            {
+                Directory.CreateDirectory(outputDirectory);
+            }
+            var filePath = Path.Combine(outputDirectory, fileName);
+            await File.WriteAllBytesAsync(filePath, pdfBytes);
+            await Launcher.OpenAsync(new OpenFileRequest
+                {
+                    File = new ReadOnlyFile(filePath)
+                });
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error exporting PDF: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

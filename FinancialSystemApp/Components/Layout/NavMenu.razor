@@ -1,0 +1,149 @@
+﻿@using FinancialSystemApp.Auth
+@using FinancialSystemApp.Services
+
+@inject ICurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
+@implements IDisposable
+
+@if (CurrentUserService.IsAuthenticated)
+{
+    <div class="sidebar bg-dark text-white">
+        <div class="sidebar-header px-4 py-3 border-bottom border-secondary">
+            <h5 class="m-0 fw-bold text-white">Financial App</h5>
+            <p>Role: @CurrentUserService.Role</p>
+        </div>
+
+        <div class="sidebar-content px-3 py-3">
+            <ul class="nav flex-column">
+
+                <li class="nav-item mb-1">
+                    <NavLink class="nav-link text-white fw-semibold" href="dashboard" Match="NavLinkMatch.All">
+                        <i class="bi bi-speedometer2 me-2"></i> Dashboard
+                    </NavLink>
+                </li>
+
+                @if (CurrentUserService.HasPermission(Permissions.ManageUsers) || CurrentUserService.HasPermission(Permissions.AddEditStaff))
+                {
+                    <li class="nav-item mb-1">
+                        <button class="btn nav-link text-white fw-bold d-flex justify-content-between w-100" @onclick="ToggleSchool">
+                            <span><i class="bi bi-cash-coin me-2"></i> Admin</span>
+                            <i class="bi @(showSchool ? "bi-chevron-up" : "bi-chevron-down")"></i>
+                        </button>
+                        @if (showSchool)
+                        {
+                            <ul class="nav flex-column ms-3 mt-1 sub-menu">
+                                <li><NavLink class="nav-link text-white" href="user-login">New User</NavLink></li>
+                            </ul>
+                        }
+                    </li>
+                }
+                @if (CurrentUserService.HasPermission(Permissions.PayrollGeneration))
+                {
+                    <li class="nav-item mb-1">
+                        <button class="btn nav-link text-white fw-bold d-flex justify-content-between w-100" @onclick="TogglePayroll">
+                            <span><i class="bi bi-people-fill me-2"></i> Payroll</span>
+                            <i class="bi @(showPayroll ? "bi-chevron-up" : "bi-chevron-down")"></i>
+                        </button>
+                        @if (showPayroll)
+                        {
+                            <ul class="nav flex-column ms-3 mt-1 sub-menu">
+                                <li><NavLink class="nav-link text-white" href="campus">Campus</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="employee">Employee</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="payroll">Payroll Entry</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="generatepayroll">Generate Payroll</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="reports/payment-schedules">Bank Schedules</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="reports/payslips-month">Employee Payslips</NavLink></li>
+                                
+                             </ul>
+                        }
+                    </li>
+                }
+                @if (CurrentUserService.HasPermission(Permissions.ViewFinancialReports) || CurrentUserService.HasPermission(Permissions.AuditTrailLogs))
+                {
+                            <li class="nav-item mb-1">
+                                <button class="btn nav-link text-white fw-bold d-flex justify-content-between w-100" @onclick="ToggleFinancials">
+                                    <span><i class="bi bi-cash-coin me-2"></i> Financials</span>
+                                    <i class="bi @(showFinancials ? "bi-chevron-up" : "bi-chevron-down")"></i>
+                                </button>
+                @if (showFinancials)
+                        {
+                            <ul class="nav flex-column ms-3 mt-1 sub-menu">
+                            <li><NavLink class="nav-link text-white" href="financial-page">Income & Expenditure</NavLink></li>
+
+                            </ul>
+                        }
+                            </li>
+                }
+                @if (CurrentUserService.HasPermission(Permissions.ViewFinancialReports) || CurrentUserService.HasPermission(Permissions.AuditTrailLogs))
+                {
+                    <li class="nav-item mb-1">
+                        <button class="btn nav-link text-white fw-bold d-flex justify-content-between w-100" @onclick="ToggleReport">
+                            <span><i class="bi bi-bar-chart-fill me-2"></i> Report</span>
+                            <i class="bi @(showReport ? "bi-chevron-up" : "bi-chevron-down")"></i>
+                        </button>
+                        @if (showReport)
+                        {
+                            <ul class="nav flex-column ms-3 mt-1 sub-menu">
+                                <li><NavLink class="nav-link text-white" href="reports/payroll-summary">Payroll Summary</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="reports/cooperative-contribution-report">Co-Operative Deductions</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="reports/tax-deductions">Tax Deduction</NavLink></li>              
+                                <li><NavLink class="nav-link text-white" href="reports/income-expenditure-analysis">Income & Expenditure Analysis</NavLink></li>
+                                <li><NavLink class="nav-link text-white" href="reports/income-expenditure-summary">Financial Summary</NavLink></li>
+                                                                                               
+                            </ul>
+                        }
+                    </li>
+                }
+
+                @if (CurrentUserService.HasPermission(Permissions.BackupRestore))
+                {
+                    <li class="nav-item mt-2">
+                        <button class="btn nav-link text-white fw-bold d-flex justify-content-between w-100">
+                            <NavLink class="nav-link text-white fw-semibold" href="admin/backup-restore">
+                                <span><i class="bi bi-hdd-stack-fill me-2"></i> Backup & Restore</span>
+                            </NavLink>
+                        </button>
+                       
+                    </li>
+                }
+
+                <li class="nav-item mt-4">
+                    <button class="btn btn-danger w-100" @onclick="Logout">Logout</button>
+                </li>
+
+            </ul>
+        </div>
+    </div>
+}
+else
+{
+    <p>Not authenticated. Please log in.</p>
+}
+
+@code {
+    private bool showSchool = false;
+    private bool showFinancials = false;
+    private bool showPayroll = false;
+    private bool showReport = false;
+
+    protected override void OnInitialized()
+    {
+        //CurrentUserService.OnAuthStateChanged += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+       // CurrentUserService.OnAuthStateChanged -= StateHasChanged;
+    }
+
+    private async Task Logout()
+    {
+        await CurrentUserService.LogoutAsync();
+        NavigationManager.NavigateTo("/");
+    }
+
+    void ToggleFinancials() => showFinancials = !showFinancials;
+    void TogglePayroll() => showPayroll = !showPayroll;
+    void ToggleSchool() => showSchool = !showSchool;
+    void ToggleReport() => showReport = !showReport;
+}

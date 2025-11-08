@@ -1,0 +1,80 @@
+﻿@page "/reports/employee-salary"
+@inject ReportService ReportService
+@using FinancialSystemApp.ViewModels
+@using FinancialSystemApp.Services
+
+<h3>Employee Salary Report</h3>
+
+<EditForm Model="@filter" OnValidSubmit="@LoadReport">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label>Month</label>
+            <InputNumber @bind-Value="filter.Month" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label>Year</label>
+            <InputNumber @bind-Value="filter.Year" class="form-control" />
+        </div>
+        <div class="col-md-3 align-self-end">
+            <button type="submit" class="btn btn-primary">Generate Report</button>
+        </div>
+    </div>
+</EditForm>
+
+@if (reportData != null)
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Employee ID</th>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Basic Salary</th>
+                <th>Allowances</th>
+                <th>Deductions</th>
+                <th>Net Pay</th>
+                <th>Pay Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in reportData)
+            {
+                <tr>
+                    <td>@item.EmployeeId</td>
+                    <td>@item.Name</td>
+                    <td>@item.Department</td>
+                    <td>@item.BasicSalary.ToString("C")</td>
+                    <td>@item.Allowances.ToString("C")</td>
+                    <td>@item.Deductions.ToString("C")</td>
+                    <td>@item.NetPay.ToString("C")</td>
+                    <td>@item.PayDate.ToString("MMMM yyyy")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button class="btn btn-success" @onclick="ExportToPdf">Export to PDF</button>
+}
+
+@code {
+    private class FilterModel
+    {
+        public int Month { get; set; } = DateTime.Now.Month;
+        public int Year { get; set; } = DateTime.Now.Year;
+    }
+
+    private FilterModel filter = new();
+    private List<EmployeeSalaryReportViewModel> reportData;
+
+    private async Task LoadReport()
+    {
+        reportData = await ReportService.GetEmployeeSalaryReportAsync(filter.Month, filter.Year);
+    }
+
+    private async Task ExportToPdf()
+    {
+        // Implement PDF export functionality using PdfService
+    }
+}
+

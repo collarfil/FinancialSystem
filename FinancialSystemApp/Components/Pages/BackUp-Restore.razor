@@ -1,0 +1,156 @@
+﻿@page "/admin/backup-restore"
+@inject IBackupRestoreService BackupRestoreService
+@inject FinancialSystemApp.Services.IFileDialogService FileDialogService
+@using Microsoft.Maui.Storage
+@using System.IO
+
+<h3>Backup and Restore Database</h3>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <button @onclick="TriggerBackup" disabled="@isProcessing" class="btn btn-primary">Create Backup</button>
+    </div>
+    <div class="col-md-4">
+        <label>Select Backup File: </label>
+        <button @onclick="SelectBackupFile" class="btn btn-secondary" disabled="@isProcessing">Select File</button>
+        <span>@(selectedFileName ?? "No file selected.")</span>
+    </div>
+    <div class="col-md-4 mt-4">
+        <button @onclick="RestoreBackup" disabled="@(selectedFilePath == null || isProcessing)" class="btn btn-danger">Restore Backup</button>
+    </div>
+</div>
+
+@if (isProcessing)
+{
+    <p>Processing...</p>
+}
+else if (!string.IsNullOrEmpty(errorMessage))
+{
+    <p style="color: red;">@errorMessage</p>
+}
+else if (!string.IsNullOrEmpty(successMessage))
+{
+    <p style="color: green;">@successMessage</p>
+}
+
+@code {
+    private bool isProcessing = false;
+    private string errorMessage = null;
+    private string successMessage = null;
+    private string selectedFilePath = null;
+    private string selectedFileName = null;
+    private readonly string _publicBackupDirectory = Path.Combine(@"C:\Users\Public", "FinancialSystemApp", "Backups");
+
+    private async Task TriggerBackup()
+    {
+        try
+        {
+            isProcessing = true;
+            errorMessage = null;
+            successMessage = null;
+
+            var fileName = $"FinancialSystem_{DateTime.Now:yyyyMMdd_HHmmss}.bak";
+
+            // Create backup in C:\Users\Public\FinancialSystemApp\Backups
+            var backupPath = await BackupRestoreService.CreateBackupAsync(fileName);
+
+            // Use FileDialogService to show Save Dialog
+            string savePath = await FileDialogService.ShowSaveFileDialogAsync(
+                defaultFileName: fileName,
+                filter: "Backup Files (*.bak)|*.bak|All Files (*.*)|*.*",
+                title: "Save Backup File");
+
+            if (!string.IsNullOrEmpty(savePath))
+            {
+                // Copy the backup to the user-selected location
+                File.Copy(backupPath, savePath, true);
+
+                // Clean up the backup file
+                File.Delete(backupPath);
+                successMessage = $"Backup saved as {Path.GetFileName(savePath)}";
+            }
+            else
+            {
+                // Clean up if no save location is selected
+                File.Delete(backupPath);
+                throw new Exception("No save location selected.");
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error creating backup: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task SelectBackupFile()
+    {
+        try
+        {
+            isProcessing = true;
+            errorMessage = null;
+            successMessage = null;
+
+            var openOptions = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+            {
+                { DevicePlatform.WinUI, new[] { ".bak" } },
+                { DevicePlatform.Android, new[] { "application/octet-stream" } },
+                { DevicePlatform.iOS, new[] { "public.data" } },
+                { DevicePlatform.MacCatalyst, new[] { "public.data" } }
+            });
+
+            var result = await FilePicker.PickAsync(new PickOptions
+                {
+                    PickerTitle = "Select Backup File",
+                    FileTypes = openOptions
+                });
+
+            if (result == null)
+            {
+                throw new Exception("No file selected.");
+            }
+
+            var publicBackupPath = Path.Combine(_publicBackupDirectory, result.FileName);
+            Directory.CreateDirectory(_publicBackupDirectory);
+            using var sourceStream = await result.OpenReadAsync();
+            using var destStream = File.OpenWrite(publicBackupPath);
+            await sourceStream.CopyToAsync(destStream);
+
+            selectedFilePath = publicBackupPath;
+            selectedFileName = result.FileName;
+            successMessage = $"Selected backup file: {selectedFileName}";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error selecting file: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task RestoreBackup()
+    {
+        try
+        {
+            isProcessing = true;
+            errorMessage = null;
+            successMessage = null;
+
+            await BackupRestoreService.RestoreBackupAsync(selectedFilePath);
+            successMessage = $"Database restored from {selectedFileName}";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error restoring backup: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

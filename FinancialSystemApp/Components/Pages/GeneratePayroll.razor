@@ -1,0 +1,117 @@
+﻿@page "/generatepayroll"
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext DbContext
+
+<h3>Generate Payroll</h3>
+<div class="row g-3 mb-3">
+<div class="col-md-4">
+    <label>Campus</label>
+    <select @bind="CampusId" class="form-select">
+        <option value="">Select Campus</option>
+        @foreach (var campus in campuses)
+        {
+            <option value="@campus.Id">@campus.Name</option>
+        }
+    </select>
+</div>
+
+<div class="col-md-4">
+    <label>Month</label>
+    <input type="date" @bind="Month" class="form-control" />
+</div>
+<div class="form-group">
+<button @onclick="ShowPayrolls" class="btn btn-primary" disabled="@isBusy">Show Payrolls</button>
+</div>
+</div>
+@if (!string.IsNullOrEmpty(error))
+{
+    <p style="color: red;">@error</p>
+}
+
+@if (payrolls.Any())
+{
+    <h4>Payrolls</h4>
+    <table class="table">
+        <tr>
+            <th>Employee</th>
+            <th>Month</th>
+            <th>Gross Pay</th>
+            <th>Deductions</th>
+            <th>Net Pay</th>
+        </tr>
+        @foreach (var payroll in payrolls)
+        {
+            <tr>
+                <td>@payroll.Employee?.Name</td>
+                <td>@payroll.Month.ToString("MMM yyyy")</td>
+                <td>@payroll.GrossPay.ToString("C")</td>
+                <td>@payroll.Deductions.ToString("C")</td>
+                <td>@payroll.NetPay.ToString("C")</td>
+            </tr>
+        }
+    </table>
+}
+else if (triedToShow)
+{
+    <p>No payrolls found. Add payrolls first in the Payroll page.</p>
+}
+
+@code {
+    List<Campus> campuses = [];
+    List<Payroll> payrolls = [];
+    private int campusId;
+    private int CampusId
+    {
+        get => campusId;
+        set
+        {
+            campusId = value;
+            payrolls = [];
+            triedToShow = false;
+            StateHasChanged();
+        }
+    }
+    private DateTime month = DateTime.Today;
+    private DateTime Month
+    {
+        get => month;
+        set
+        {
+            month = value;
+            payrolls = [];
+            triedToShow = false;
+            StateHasChanged();
+        }
+    }
+    bool isBusy = false;
+    string error = "";
+    bool triedToShow = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await DbContext.Campuses.ToListAsync();
+    }
+
+    async Task ShowPayrolls()
+    {
+        if (campusId == 0)
+        {
+            error = "Select a campus.";
+            return;
+        }
+
+        isBusy = true;
+        error = "";
+        triedToShow = true;
+
+        payrolls = await DbContext.Payrolls
+            .Include(p => p.Employee)
+            .Where(p => p.CampusId == campusId && p.Month.Year == month.Year && p.Month.Month == month.Month)
+            .ToListAsync();
+
+        isBusy = false;
+        StateHasChanged();
+    }
+}

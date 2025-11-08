@@ -1,0 +1,132 @@
+﻿@page "/reports/tax-deductions"
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@using FinancialSystemApp.Core.Models
+@inject IReportService ReportService
+@inject FinancialDbContext Db
+
+<h3>Tax Deduction Report</h3>
+
+<div>
+    <label>Campus 1:</label>
+    <select @bind="campusId1" class="form-control">
+        <option value="0">-- Select --</option>
+        @foreach (var campus in campuses)
+        {
+            <option value="@campus.Id">@campus.Name</option>
+        }
+    </select>
+
+    <label>Campus 2:</label>
+    <select @bind="campusId2" class="form-control">
+        <option value="0">-- Select --</option>
+        @foreach (var campus in campuses)
+        {
+            <option value="@campus.Id">@campus.Name</option>
+        }
+    </select>
+
+    <label>From Date:</label>
+    <InputDate @bind-Value="fromDate" />
+
+    <label>To Date:</label>
+    <InputDate @bind-Value="toDate" />
+
+    <button class="btn btn-primary" @onclick="LoadReport">Load</button>
+    <button class="btn btn-danger" @onclick="ExportToPdf">Export to PDF</button>
+    <button class="btn btn-success" @onclick="ExportToExcel">Export to Excel</button>
+</div>
+
+@if (taxData?.Any() == true)
+{
+    <table class="table table-striped mt-3">
+        <thead>
+            <tr>
+                <th>Employee</th>
+                <th>Tax Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in taxData)
+            {
+                <tr>
+                    <td>@row.EmployeeName</td>
+                    <td>@row.TaxAmount.ToString("C")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (hasTriedLoad)
+{
+    <p>No data found for the selected criteria.</p>
+}
+
+@code {
+    private int campusId1 = 0;
+    private int campusId2 = 0;
+    private DateTime fromDate = DateTime.Today.AddMonths(-1);
+    private DateTime toDate = DateTime.Today;
+
+    private List<Campus> campuses = new();
+    private List<TaxDeductionViewModel> taxData;
+    private bool hasTriedLoad = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await Db.Campuses.OrderBy(c => c.Name).ToListAsync();
+    }
+
+    private async Task LoadReport()
+    {
+        hasTriedLoad = true;
+        taxData = await ReportService.GetTaxDeductionsAsync(fromDate, toDate, campusId1, campusId2);
+    }
+
+    private async Task ExportToPdf()
+    {
+        try
+        {
+            var data = await ReportService.GetTaxDeductionsAsync(fromDate, toDate, campusId1, campusId2);
+
+            var campus1Name = campuses.FirstOrDefault(c => c.Id == campusId1)?.Name ?? "N/A";
+            var campus2Name = campuses.FirstOrDefault(c => c.Id == campusId2)?.Name ?? "N/A";
+
+            var pdfBytes = ReportService.ExportTaxDeductionsToPdf(data, fromDate, toDate, campus1Name, campus2Name);
+
+            var fileName = $"Tax_Deductions_{fromDate:yyyyMMdd}_{toDate:yyyyMMdd}.pdf";
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fileName);
+
+            await File.WriteAllBytesAsync(path, pdfBytes);
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine("PDF export error: " + ex.Message);
+        }
+
+    }
+    private async Task ExportToExcel()
+    {
+        try
+        {
+            var data = await ReportService.GetTaxDeductionsAsync(fromDate, toDate, campusId1, campusId2);
+
+            var campus1Name = campuses.FirstOrDefault(c => c.Id == campusId1)?.Name ?? "N/A";
+            var campus2Name = campuses.FirstOrDefault(c => c.Id == campusId2)?.Name ?? "N/A";
+
+            var bytes = await ReportService.ExportTaxDeductionsToExcelAsync(data, fromDate, toDate, campus1Name, campus2Name);
+
+            var fileName = $"Tax_Deductions_{fromDate:yyyyMMdd}_{toDate:yyyyMMdd}.xlsx";
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fileName);
+
+            await File.WriteAllBytesAsync(path, bytes);
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine("Excel export error: " + ex.Message);
+        }
+    }
+
+}

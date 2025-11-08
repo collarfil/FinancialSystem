@@ -1,0 +1,39 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.13.35825.156
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FinancialSystemApp", "FinancialSystemApp\FinancialSystemApp.csproj", "{8E928B31-1B31-472C-AC88-1770C09A5071}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FinancialSystemApp.Core", "FinancialSystemApp.Core\FinancialSystemApp.Core.csproj", "{956E0A03-4C37-458A-A038-5E8D62F4F42C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FinancialSystemApp.Migrations", "FinancialSystemApp.Migrations\FinancialSystemApp.Migrations.csproj", "{3D7810E1-D91D-47AF-B876-FF7AE4E3D20A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8E928B31-1B31-472C-AC88-1770C09A5071}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8E928B31-1B31-472C-AC88-1770C09A5071}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8E928B31-1B31-472C-AC88-1770C09A5071}.Debug|Any CPU.Deploy.0 = Debug|Any CPU
+		{8E928B31-1B31-472C-AC88-1770C09A5071}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8E928B31-1B31-472C-AC88-1770C09A5071}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8E928B31-1B31-472C-AC88-1770C09A5071}.Release|Any CPU.Deploy.0 = Release|Any CPU
+		{956E0A03-4C37-458A-A038-5E8D62F4F42C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{956E0A03-4C37-458A-A038-5E8D62F4F42C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{956E0A03-4C37-458A-A038-5E8D62F4F42C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{956E0A03-4C37-458A-A038-5E8D62F4F42C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3D7810E1-D91D-47AF-B876-FF7AE4E3D20A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3D7810E1-D91D-47AF-B876-FF7AE4E3D20A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3D7810E1-D91D-47AF-B876-FF7AE4E3D20A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3D7810E1-D91D-47AF-B876-FF7AE4E3D20A}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {BE7197F7-9AEC-4DB3-B89F-171B220D2C66}
+	EndGlobalSection
+EndGlobal

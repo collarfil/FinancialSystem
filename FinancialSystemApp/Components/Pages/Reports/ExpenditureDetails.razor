@@ -1,0 +1,93 @@
+﻿@page "/reports/expenditure-details"
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.ViewModels
+@using FinancialSystemApp.Core.Models
+@using Microsoft.EntityFrameworkCore
+@inject IReportService ReportService
+@inject FinancialDbContext Db
+@inject IPdfExportService PdfExportService
+
+<h3>Expenditure Details Report</h3>
+
+<div class="form-group">
+    <label>Select Campus:</label>
+    <select @bind="selectedCampusId" class="form-control">
+        <option value="0">-- Select Campus --</option>
+        @foreach (var campus in campuses)
+        {
+            <option value="@campus.Id">@campus.Name</option>
+        }
+    </select>
+
+    <label>From:</label>
+    <InputDate @bind-Value="startDate" class="form-control" />
+
+    <label>To:</label>
+    <InputDate @bind-Value="endDate" class="form-control" />
+
+    <div class="mt-2">
+        <button class="btn btn-primary" @onclick="LoadData">Load</button>
+        <button class="btn btn-success" @onclick="ExportToPdf">Export PDF</button>
+    </div>
+</div>
+
+@if (data.Any())
+{
+    <h5 class="mt-3">Expenditure Records</h5>
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Narration</th>
+                <th>Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in data)
+            {
+                <tr>
+                    <td>@item.DateofTransaction.ToString("dd MMM yyyy")</td>
+                    <td>@item.Naration</td>
+                    <td>@item.Amount.ToString("C")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (hasAttempted)
+{
+    <p>No data available for the selected criteria.</p>
+}
+
+@code {
+    private int selectedCampusId;
+    private DateTime startDate = DateTime.Today.AddDays(-30);
+    private DateTime endDate = DateTime.Today;
+    private bool hasAttempted = false;
+
+    List<Campus> campuses = new();
+    List<FinancialExpenditureDetailViewModel> data = new();
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await Db.Campuses.OrderBy(c => c.Name).ToListAsync();
+    }
+
+    private async Task LoadData()
+    {
+        hasAttempted = true;
+        data = await ReportService.GetExpenditureDetailsAsync(startDate, endDate, selectedCampusId);
+    }
+
+    private async Task ExportToPdf()
+    {
+        var result = await ReportService.ExportExpenditureDetailToPdfAsync(data, startDate, endDate);
+        var file = $"IncomeReport_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.pdf";
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), file);
+        await File.WriteAllBytesAsync(path, result);
+        await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+    }
+
+
+}

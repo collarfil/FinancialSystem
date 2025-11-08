@@ -1,0 +1,210 @@
+﻿@page "/voucher"
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Core.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext Db
+
+<h3>Voucher / Petty Cash</h3>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<EditForm Model="@newVoucher" OnValidSubmit="SaveVoucher">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-2">
+        <InputText @bind-Value="newVoucher.Description" class="form-control" placeholder="Description" />
+    </div>
+
+    <div class="mb-2">
+        <InputNumber @bind-Value="newVoucher.Amount" class="form-control" placeholder="Amount" />
+    </div>
+
+    <div class="mb-2">
+        <InputText @bind-Value="newVoucher.RefNumber" class="form-control" placeholder="Reference Number" />
+    </div>
+
+    <div class="mb-2">
+        <InputText @bind-Value="newVoucher.ApprovedBy" class="form-control" placeholder="Issued By" />
+    </div>
+
+    <div class="mb-2">
+        <InputDate @bind-Value="newVoucher.Date" class="form-control" />
+    </div>
+
+    <div class="mb-2">
+        <select @bind="newVoucher.Type" class="form-control">
+            <option value="">-- Select Type --</option>
+            <option value="Voucher">Voucher</option>
+            <option value="PettyCash">Petty Cash</option>
+        </select>
+    </div>
+
+    <button type="submit" class="btn btn-success mt-2">@((isEditMode) ? "Update" : "Save")</button>
+    @if (isEditMode)
+    {
+        <button type="button" class="btn btn-secondary mt-2 ms-2" @onclick="CancelEdit">Cancel</button>
+    }
+</EditForm>
+
+<hr />
+
+<h5>All Records</h5>
+<table class="table table-bordered table-striped">
+    <thead>
+        <tr>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Amount</th>
+            <th>Issued By</th>
+            <th>Date</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var v in vouchers)
+        {
+            <tr>
+                <td>@v.Type</td>
+                <td>@v.Description</td>
+                <td>@v.Amount.ToString("C")</td>
+                <td>@v.ApprovedBy</td>
+                <td>@v.Date.ToShortDateString()</td>
+                <td>
+                    <button class="btn btn-sm btn-primary me-1" @onclick="() => EditVoucher(v)">Edit</button>
+                    <button class="btn btn-sm btn-danger" @onclick="() => DeleteVoucher(v.Id)">Delete</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<Voucher> vouchers = new();
+    private Voucher newVoucher = new();
+    private bool isEditMode = false;
+    private string errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadVouchers();
+        ResetNewVoucher();
+    }
+
+    private async Task LoadVouchers()
+    {
+        vouchers = await Db.Vouchers.AsNoTracking().ToListAsync();
+    }
+
+    private void ResetNewVoucher()
+    {
+        newVoucher = new Voucher
+            {
+                Date = DateTime.Today
+            };
+        isEditMode = false;
+        errorMessage = null;
+    }
+
+    
+    private async Task SaveVoucher()
+    {
+        try
+        {
+            if (isEditMode)
+            {
+                // Find the existing entity tracked by DbContext
+                var existingVoucher = await Db.Vouchers.FindAsync(newVoucher.Id);
+                if (existingVoucher != null)
+                {
+                    // Update properties manually
+                    existingVoucher.Type = newVoucher.Type;
+                    existingVoucher.Amount = newVoucher.Amount;
+                    existingVoucher.Date = newVoucher.Date;
+                    existingVoucher.Description = newVoucher.Description;
+                    existingVoucher.RefNumber = newVoucher.RefNumber;
+                    existingVoucher.ApprovedBy = newVoucher.ApprovedBy;
+
+                    // No need to call Update explicitly, it's tracked already
+                }
+                else
+                {
+                    errorMessage = "Voucher to update not found.";
+                    return;
+                }
+            }
+            else
+            {
+                // Add new voucher
+                Db.Vouchers.Add(newVoucher);
+            }
+
+            await Db.SaveChangesAsync();
+            await LoadVouchers();
+            ResetNewVoucher();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving voucher: {ex.Message}";
+            if (ex.InnerException != null)
+            {
+                errorMessage += $" | Inner: {ex.InnerException.Message}";
+            }
+        }
+    }
+
+    private void EditVoucher(Voucher voucher)
+    {
+        isEditMode = true;
+        // Clone the voucher to avoid editing the list item directly before save
+        newVoucher = new Voucher
+            {
+                Id = voucher.Id,
+                Type = voucher.Type,
+                Amount = voucher.Amount,
+                Date = voucher.Date,
+                Description = voucher.Description,
+                RefNumber = voucher.RefNumber,
+                ApprovedBy = voucher.ApprovedBy
+            };
+        errorMessage = null;
+    }
+
+    private async Task DeleteVoucher(int id)
+    {
+        var confirm = await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this voucher?");
+        if (!confirm)
+            return;
+
+        try
+        {
+            var voucherToDelete = await Db.Vouchers.FindAsync(id);
+            if (voucherToDelete != null)
+            {
+                Db.Vouchers.Remove(voucherToDelete);
+                await Db.SaveChangesAsync();
+                await LoadVouchers();
+                ResetNewVoucher();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error deleting voucher: {ex.Message}";
+            if (ex.InnerException != null)
+            {
+                errorMessage += $" | Inner: {ex.InnerException.Message}";
+            }
+        }
+    }
+
+    private void CancelEdit()
+    {
+        ResetNewVoucher();
+    }
+
+    [Inject]
+    private IJSRuntime JSRuntime { get; set; }
+}

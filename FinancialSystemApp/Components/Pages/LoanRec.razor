@@ -1,0 +1,212 @@
+﻿@page "/loans"
+@using FinancialSystemApp.Core.Models
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext Db
+
+<h3>Loans</h3>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <label>Employee</label>
+        <select @bind="newLoan.EmployeeId" class="form-select">
+            <option value="0">Pick an Employee</option>
+            @foreach (var e in employees)
+            {
+                <option value="@e.Id">@e.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label>Campus</label>
+        <select @bind="newLoan.CampusId" class="form-select">
+            <option value="0">Pick a Campus</option>
+            @foreach (var c in campuses)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label>Loan Type</label>
+        <input @bind="newLoan.LoanType" class="form-control" placeholder="Loan or Co-operative" />
+    </div>
+    <div class="col-md-4">
+        <label>Amount</label>
+        <input type="number" @bind="newLoan.LoanAmount" class="form-control" step="0.01" />
+    </div>
+    <div class="col-md-4">
+        <label>Monthly Payment</label>
+        <input type="number" @bind="newLoan.MonthlyPayment" class="form-control" step="0.01" />
+    </div>
+    <div class="col-md-4">
+        <label>Start Date</label>
+        <input type="date" @bind="newLoan.StartDate" class="form-control" />
+    </div>
+    <div class="col-md-4">
+        <label>Number of Months</label>
+        <input type="number" @bind="newLoan.NumberOfMonths" class="form-control" />
+    </div>
+    <div class="col-md-4 mt-4">
+        <button @onclick="SaveLoan" disabled="@isProcessing" class="btn btn-primary">Save</button>
+    </div>
+</div>
+
+@if (isProcessing)
+{
+    <p>Processing...</p>
+}
+else if (error != "")
+{
+    <p style="color: red;">@error</p>
+}
+
+@if (loans.Any())
+{
+    <h4 class="text-center">Loan Repayment</h4>
+    <PaginatedTable Items="loans" Columns="loanColumns" PageSize="5" SearchSelector="@(l => (l.Employee?.Name ?? "") + l.LoanType)">
+        <Actions Context="l">
+            <button class="btn btn-danger" @onclick="() => DeleteLoan(l.Id)" disabled="@isProcessing"><i class="fas fa-trash"></i> Delete</button>
+        </Actions>
+    </PaginatedTable>
+}
+
+@code {
+    private List<Employee> employees = [];
+    private List<Campus> campuses = [];
+    private List<LoanRecord> loans = [];
+    private LoanRecord newLoan = new();
+    private string error = "";
+    private bool isProcessing = false;
+
+    private List<TableColumn<LoanRecord>> loanColumns = new()
+    {
+        new TableColumn<LoanRecord> { Header = "Employee", Render = l => l.Employee?.Name ?? "Unknown" },
+        new TableColumn<LoanRecord> { Header = "Campus", Render = l => l.Campus?.Name ?? "Unknown" },
+        new TableColumn<LoanRecord> { Header = "Loan Type", Render = l => l.LoanType },
+        new TableColumn<LoanRecord> { Header = "Amount", Render = l => l.LoanAmount.ToString("C") },
+        new TableColumn<LoanRecord> { Header = "Monthly Payment", Render = l => l.MonthlyPayment.ToString("C") },
+        new TableColumn<LoanRecord> { Header = "Start Date", Render = l => l.StartDate.ToString("MMM yyyy") },
+        new TableColumn<LoanRecord> { Header = "Months", Render = l => l.NumberOfMonths.ToString() }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            isProcessing = true;
+            employees = await Db.Employees.ToListAsync();
+            campuses = await Db.Campuses.ToListAsync();
+            loans = await Db.LoanRecords
+                .Include(lr => lr.Employee)
+                .Include(lr => lr.Campus)
+                .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            error = $"Error loading data: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task SaveLoan()
+    {
+        try
+        {
+            isProcessing = true;
+            error = "";
+
+            if (newLoan.EmployeeId == 0)
+            {
+                error = "Pick a valid employee.";
+                return;
+            }
+            if (newLoan.CampusId == 0)
+            {
+                error = "Pick a valid campus.";
+                return;
+            }
+            if (string.IsNullOrEmpty(newLoan.LoanType))
+            {
+                error = "Enter a loan type.";
+                return;
+            }
+            if (newLoan.LoanAmount <= 0)
+            {
+                error = "Enter a valid loan amount.";
+                return;
+            }
+            if (newLoan.MonthlyPayment <= 0)
+            {
+                error = "Enter a valid monthly payment.";
+                return;
+            }
+            if (newLoan.NumberOfMonths <= 0)
+            {
+                error = "Enter a valid number of months.";
+                return;
+            }
+
+            var employee = await Db.Employees.FindAsync(newLoan.EmployeeId);
+            var campus = await Db.Campuses.FindAsync(newLoan.CampusId);
+            if (employee == null || campus == null)
+            {
+                error = "Invalid employee or campus.";
+                return;
+            }
+
+            newLoan.Employee = employee;
+            newLoan.Campus = campus;
+
+            Db.LoanRecords.Add(newLoan);
+            await Db.SaveChangesAsync();
+            newLoan = new();
+            await RefreshLoans();
+        }
+        catch (Exception ex)
+        {
+            error = $"Error saving loan: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task DeleteLoan(int id)
+    {
+        try
+        {
+            isProcessing = true;
+            error = "";
+
+            var loan = await Db.LoanRecords.FindAsync(id);
+            if (loan != null)
+            {
+                Db.LoanRecords.Remove(loan);
+                await Db.SaveChangesAsync();
+                await RefreshLoans();
+            }
+        }
+        catch (Exception ex)
+        {
+            error = $"Error deleting loan: {ex.Message}";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task RefreshLoans()
+    {
+        loans = await Db.LoanRecords
+            .Include(lr => lr.Employee)
+            .Include(lr => lr.Campus)
+            .ToListAsync();
+    }
+}

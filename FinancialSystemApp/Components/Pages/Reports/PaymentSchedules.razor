@@ -1,0 +1,266 @@
+﻿@page "/reports/payment-schedules"
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@inject IReportService ReportService
+@inject FinancialDbContext Db
+@inject IPdfExportService PdfExportService
+@inject IExcelExportService ExcelExportService
+
+<h3>Payment Schedules</h3>
+
+<div class="form-group">
+    <label>Select Campus:</label>
+    <select @bind="selectedCampusId" class="form-control">
+        <option value="0">All Campuses</option>
+
+        @foreach (var campus in campuses)
+        {
+            <option value="@campus.Id">@campus.Name</option>
+        }
+    </select>
+
+    <label>Select Month:</label>
+    <InputDate @bind-Value="selectedMonth" class="form-control" />
+
+    <label>Payment Mode:</label>
+    <select @bind="paymentMode" class="form-control">
+        <option value="Bank">Bank</option>
+        <option value="Cash">Cash</option>
+    </select>
+
+    <label>View Type:</label>
+    <select @bind="viewType" class="form-control">
+        <option value="Simple">Simple</option>
+        <option value="Detailed">Detailed</option>
+    </select>
+
+    <div class="mt-2">
+        <button class="btn btn-primary" @onclick="LoadSchedules">Load</button>
+        <button class="btn btn-success" @onclick="ExportToPdf">Export PDF</button>
+        <button class="btn btn-info" @onclick="ExportToExcel">Export Excel</button>
+    </div>
+</div>
+
+@if (hasSchedules)
+{
+    <h4 class="mt-3">Schedules</h4>
+
+    @if (paymentMode == "Bank" && viewType == "Simple")
+    {
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Staff Name</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in bankSimpleSchedules)
+                {
+                    <tr>
+                        <td>@item.EmployeeName</td>
+                        <td>@item.NetPay</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else if (paymentMode == "Cash" && viewType == "Simple")
+    {
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Staff Name</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in cashSimpleSchedules)
+                {
+                    <tr>
+                        <td>@item.EmployeeName</td>
+                        <td>@item.NetPay</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else if (viewType == "Detailed")
+    {
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Emp No</th>
+                    <th>Name</th>
+                    @if (paymentMode == "Bank")
+                    {
+                        <th>Bank</th>
+                        <th>Acct #</th>
+                    }
+                    <th>Gross</th>
+                    <th>Deductions</th>
+                    <th>Net Pay</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (paymentMode == "Bank")
+                {
+                    @foreach (var item in bankDetailedSchedules)
+                    {
+                        <tr>
+                            <td>@item.EmpNumber</td>
+                            <td>@item.EmployeeName</td>
+                            <td>@item.BankName</td>
+                            <td>@item.AccountNumber</td>
+                            <td>@item.GrossPay.ToString("C")</td>
+                            <td>@item.Deductions.ToString("C")</td>
+                            <td>@item.NetPay.ToString("C")</td>
+                            <td>@item.Date.ToString("MMM yyyy")</td>
+                        </tr>
+                    }
+                }
+                else if (paymentMode == "Cash")
+                {
+                    @foreach (var item in cashDetailedSchedules)
+                    {
+                        <tr>
+                            <td>@item.EmpNumber</td>
+                            <td>@item.EmployeeName</td>
+                            <td>@item.GrossPay.ToString("C")</td>
+                            <td>@item.Deductions.ToString("C")</td>
+                            <td>@item.NetPay.ToString("C")</td>
+                            <td>@item.Date.ToString("MMM yyyy")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    }
+
+}
+else if (hasAttemptedLoad)
+{
+    <p class="text-muted mt-3">No schedules found for the selected options.</p>
+}
+@code {
+    private int selectedCampusId = 0;
+    private DateTime selectedMonth = DateTime.Today;
+    private string paymentMode = "Bank";
+    private string viewType = "Simple";
+    private bool hasAttemptedLoad = false;
+
+    List<Campus> campuses = new();
+    List<BankScheduleSimpleViewModel> bankSimpleSchedules = new();
+    List<BankScheduleDetailedViewModel> bankDetailedSchedules = new();
+    List<CashScheduleSimpleViewModel> cashSimpleSchedules = new();
+    List<CashScheduleDetailedViewModel> cashDetailedSchedules = new();
+
+    bool hasSchedules => bankSimpleSchedules.Any() || bankDetailedSchedules.Any()
+                      || cashSimpleSchedules.Any() || cashDetailedSchedules.Any();
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await Db.Campuses.OrderBy(c => c.Name).ToListAsync();
+    }
+
+    private async Task LoadSchedules()
+    {
+        hasAttemptedLoad = true;
+
+        // Clear previous results
+        bankSimpleSchedules.Clear();
+        bankDetailedSchedules.Clear();
+        cashSimpleSchedules.Clear();
+        cashDetailedSchedules.Clear();
+
+        var period = new DateTime(selectedMonth.Year, selectedMonth.Month, 1);
+
+        if (paymentMode == "Bank" && viewType == "Simple")
+        {
+            bankSimpleSchedules = await ReportService.GetBankScheduleSimpleAsync(period, selectedCampusId);
+        }
+        else if (paymentMode == "Bank" && viewType == "Detailed")
+        {
+            bankDetailedSchedules = await ReportService.GetBankScheduleDetailedAsync(period, selectedCampusId);
+        }
+        else if (paymentMode == "Cash" && viewType == "Simple")
+        {
+            cashSimpleSchedules = await ReportService.GetCashScheduleSimpleAsync(period, selectedCampusId);
+        }
+        else if (paymentMode == "Cash" && viewType == "Detailed")
+        {
+            cashDetailedSchedules = await ReportService.GetCashScheduleDetailedAsync(period, selectedCampusId);
+        }
+    }
+
+
+    private async Task ExportToPdf()
+    {
+        try
+        {
+            var period = new DateTime(selectedMonth.Year, selectedMonth.Month, 1);
+            var pdfBytes = await ReportService.ExportPaymentScheduleToPdfAsync(paymentMode, viewType, period, selectedCampusId);
+
+            var fileName = $"PaymentSchedule_{paymentMode}_{viewType}_{period:yyyyMM}.pdf";
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fileName);
+
+            try
+            {
+                await File.WriteAllBytesAsync(path, pdfBytes);
+            }
+            catch (IOException)
+            {
+                var fallbackName = $"PaymentSchedule_{paymentMode}_{viewType}_{period:yyyyMM}_{DateTime.Now.Ticks}.pdf";
+                var fallbackPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fallbackName);
+                await File.WriteAllBytesAsync(fallbackPath, pdfBytes);
+                path = fallbackPath;
+            }
+
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"PDF Export failed: {ex.Message}");
+        }
+    }
+
+    private async Task ExportToExcel()
+    {
+        try
+        {
+            var period = new DateTime(selectedMonth.Year, selectedMonth.Month, 1);
+            var excelBytes = await ReportService.ExportPaymentScheduleToExcelAsync(paymentMode, viewType, period, selectedCampusId);
+
+            var fileName = $"PaymentSchedule_{paymentMode}_{viewType}_{period:yyyyMM}.xlsx";
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fileName);
+
+            try
+            {
+                await File.WriteAllBytesAsync(path, excelBytes);
+            }
+            catch (IOException)
+            {
+                var fallbackName = $"PaymentSchedule_{paymentMode}_{viewType}_{period:yyyyMM}_{DateTime.Now.Ticks}.xlsx";
+                var fallbackPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), fallbackName);
+                await File.WriteAllBytesAsync(fallbackPath, excelBytes);
+                path = fallbackPath;
+            }
+
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Excel Export failed: {ex.Message}");
+        }
+    }
+
+
+    private async Task SaveAndOpen(byte[] data, string ext)
+    {
+        var file = $"Schedule_{paymentMode}_{viewType}_{selectedMonth:yyyyMM}.{ext}";
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), file);
+        await File.WriteAllBytesAsync(path, data);
+        await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+    }
+}

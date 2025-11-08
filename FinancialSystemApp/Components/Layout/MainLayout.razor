@@ -1,0 +1,42 @@
+﻿@using FinancialSystemApp.Services
+@inherits LayoutComponentBase
+@inject ICurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
+
+<div class="app-container">
+    @if (authChecked)
+    {
+        @if (CurrentUserService.IsAuthenticated)
+        {
+            <div class="d-flex h-100">
+                <NavMenu />
+                <div class="main-content flex-fill p-4">
+                    @Body
+                </div>
+            </div>
+        }
+        else
+        {
+            @Body <!-- Allow unauthenticated content to render like login page -->
+        }
+    }
+    else
+    {
+        <div class="loading-overlay">
+            <div class="spinner-border text-primary"></div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool authChecked = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CurrentUserService.InitializeAsync();
+        authChecked = true;
+
+        // NOTE: Do NOT redirect here — allow @Body to render Index.razor
+        // The login component will handle redirecting after login
+    }
+}

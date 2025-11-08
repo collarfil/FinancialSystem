@@ -1,0 +1,56 @@
+﻿@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@inject FinancialDbContext Db
+
+@page "/account"
+<h3>Account</h3>
+
+            <input class="form-control" @bind="newAccount.Name" placeholder="Enter Name" />
+            <select class="form-select" @bind="newAccount.Type">
+                <option value="Income">Income</option>
+                <option value="Expenditure">Expenditure</option>
+            </select>
+            <button class="btn btn-primary" @onclick="Save">Save</button>
+
+            <table class="table">
+                <thead>
+                    <tr><th>Name</th><th>Type</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var acc in accounts)
+                    {
+            <tr>
+                <td>@acc.Name</td>
+                <td>@acc.Type</td>
+                <td>
+                    @* <button class="btn btn-sm btn-warning" @onclick="() => Edit(c)"> *@
+                    @*     <i class="fas fa-edit"></i> *@
+                    @* </button> *@
+                    @* <button class="btn btn-sm btn-danger" @onclick="() => Delete(c.Id)"> *@
+                    @*     <i class="fas fa-trash"></i> *@
+                    @* </button> *@
+                </td>
+            </tr>
+                    }
+                </tbody>
+            </table>
+
+
+@code {
+    List<AccountHead> accounts = [];
+    AccountHead newAccount = new();
+
+    protected override void OnInitialized()
+    {
+        accounts = Db.AccountHeads.ToList();
+    }
+
+    void Save()
+    {
+        Db.AccountHeads.Add(newAccount);
+        Db.SaveChanges();
+        accounts = Db.AccountHeads.ToList();
+        newAccount = new();
+    }
+   
+}

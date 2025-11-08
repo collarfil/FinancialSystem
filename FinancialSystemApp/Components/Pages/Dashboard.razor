@@ -1,0 +1,71 @@
+﻿@page "/dashboard"
+@using FinancialSystemApp.Services
+@inject ICurrentUserService CurrentUserService
+
+<div class="dashboard-container p-4">
+
+    <!-- Animated Welcome -->
+    <div class="welcome-box animate-fade-slide mb-4 text-center">
+        <h2 class="fw-bold">👋 Welcome, <span class="text-primary">@CurrentUserService.Username!</span></h2>
+        <p class="text-muted">Your role: <span class="fw-bold">@CurrentUserService.Role</span></p>
+    </div>
+
+    <!-- Motivational Banner -->
+    <div class="alert alert-danger animate-pulse text-uppercase text-center fw-bold shadow-lg">
+        <i class="bi bi-lightbulb-fill me-2"></i>
+        "If you think education is expensive, try ignorance"
+    </div>
+
+    <!-- Permission Card -->
+    @if (CurrentUserService.HasPermission("ManageUsers"))
+    {
+        <div class="card permission-card animate-scale">
+            <div class="card-body text-center">
+                <i class="bi bi-people-fill display-5 text-success"></i>
+                <h5 class="card-title mt-2">User Management</h5>
+                <p class="card-text">You have permission to manage users.</p>
+            </div>
+        </div>
+    }
+
+</div>
+
+<style>
+    /* Container Styling */
+    .dashboard-container {
+        background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+        border-radius: 10px;
+    }
+
+    /* Animations */
+    .animate-fade-slide {
+        animation: fadeSlideIn 1s ease-in-out;
+    }
+    @@keyframes fadeSlideIn {
+        from { opacity: 0; transform: translateY(-20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-pulse {
+        animation: pulse 2s infinite;
+    }
+    @@keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.05); }
+    }
+
+    .animate-scale {
+        transition: transform 0.3s ease;
+    }
+    .animate-scale:hover {
+        transform: scale(1.05);
+    }
+
+    /* Card Styling */
+    .permission-card {
+        max-width: 300px;
+        margin: auto;
+        border: none;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+</style>

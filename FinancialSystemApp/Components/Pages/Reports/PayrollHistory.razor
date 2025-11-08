@@ -1,0 +1,73 @@
+﻿@page "/reports/payrollhistory"
+@using Microsoft.EntityFrameworkCore;
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.Services
+@inject FinancialDbContext Db
+
+
+<h3>PayrollHistory</h3>
+
+<select @bind="selectedCampusId" class="form-control">
+    <option value="">-- Select Campus --</option>
+    @foreach (var c in campuses)
+    {
+        <option value="@c.Id">@c.Name</option>
+    }
+</select>
+
+<InputDate @bind-Value="selectedMonth" class="form-control" />
+
+<button class="btn btn-primary" @onclick="LoadPayroll">View</button>
+
+@if (payrolls.Any())
+{
+    <h5>Pay Slips - @selectedMonth.ToString("MMMM yyyy")</h5>
+    <table class="table table-striped">
+        <thead>
+            <tr><th>Employee</th><th>Gross</th><th>Deductions</th><th>Net</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var p in payrolls)
+            {
+                <tr>
+                    <td>@p.Employee.Name</td>
+                    <td>@p.GrossPay</td>
+                    <td>@p.Deductions</td>
+                    <td>@p.NetPay</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => DownloadSlip(p)">
+                            <i class="fas fa-file-pdf"></i> PDF
+                        </button>
+                    </td>
+
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+            List<Campus> campuses = [];
+            List<Payroll> payrolls = [];
+            int selectedCampusId;
+            DateTime selectedMonth = DateTime.Today;
+
+            protected override void OnInitialized()
+            {
+                campuses = Db.Campuses.ToList();
+            }
+            private async Task DownloadSlip(Payroll p)
+            {
+                var service = new PdfService();
+             var path = await service.GeneratePaySlipAsync(p);
+            await Launcher.Default.OpenAsync(new Uri(path)); // Open file
+            }
+            void LoadPayroll()
+            {
+                payrolls = Db.Payrolls
+                    .Include(p => p.Employee)
+                    .Where(p => p.CampusId == selectedCampusId && p.Month.Month == selectedMonth.Month && p.Month.Year == selectedMonth.Year)
+                    .ToList();
+            }
+}

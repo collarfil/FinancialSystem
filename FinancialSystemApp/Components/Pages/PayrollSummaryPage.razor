@@ -1,0 +1,203 @@
+﻿@page "/reports/payroll-summary"
+@inject IReportService ReportService
+@inject FinancialDbContext Db
+@inject IExcelExportService ExcelExportService
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.Services
+@using FinancialSystemApp.ViewModels
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Maui.Storage
+@using Microsoft.Maui.ApplicationModel
+
+<h3>Payroll Summary by Month</h3>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <label>Select Campus: </label>
+        <select @bind="selectedCampusId" class="form-select">
+            <option value="0">All Campuses</option>
+            @foreach (var campus in campuses)
+            {
+                <option value="@campus.Id">@campus.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label>Select Month: </label>
+        <input type="month" @bind="selectedDate" class="form-control" />
+    </div>
+    <div class="form-group">
+        <button @onclick="LoadPayrolls" disabled="@isLoading" class="btn btn-primary">Load Summary</button>
+        <button @onclick="ExportToPdf" disabled="@(payrolls == null || isLoading)" class="btn btn-danger">Export to PDF</button>
+        <button @onclick="ExportToExcel" disabled="@(payrolls == null || isLoading)" class="btn btn-success">Export to Excel</button>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p>Loading...</p>
+}
+else if (errorMessage != null)
+{
+    <p style="color: red;">@errorMessage</p>
+}
+else if (payrolls == null)
+{
+    <p>Select a campus and month, then click "Load Summary" to view the report.</p>
+}
+else if (payrolls.Count == 0)
+{
+    <p>No payroll data found for @selectedDate.ToString("MMMM yyyy")@(selectedCampusId > 0 ? $" at {campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name}" : "").</p>
+}
+else
+{
+    <table class="table table-striped table-bordered">
+        <thead>
+            <tr>
+                <th>Campus</th>
+                <th>Gross Pay</th>
+                <th>Deductions</th>
+                <th>Net Pay</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var payroll in payrolls)
+            {
+                <tr>
+                    <td>@payroll.CampusName</td>
+                    <td>@payroll.TotalGrossPay.ToString("C")</td>
+                    <td>@payroll.TotalDeduction.ToString("C")</td>
+                    <td>@payroll.TotalNetPay.ToString("C")</td>
+                </tr>
+            }
+            <tr class="fw-bold">
+                <td>TOTAL</td>
+                <td>@payrolls.Sum(x => x.TotalGrossPay).ToString("C")</td>
+                <td>@payrolls.Sum(x => x.TotalDeduction).ToString("C")</td>
+                <td>@payrolls.Sum(x => x.TotalNetPay).ToString("C")</td>
+            </tr>
+        </tbody>
+    </table>
+
+}
+
+@code {
+    private DateTime selectedDate = DateTime.Now;
+    private int selectedCampusId = 0;
+    private List<Campus> campuses = new();
+    private List<PayrollSummaryViewModel> payrolls = null;
+    private bool isLoading = false;
+    private string errorMessage = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            isLoading = true;
+            campuses = await Db.Campuses.ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading campuses: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadPayrolls()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            payrolls = await ReportService.GetPayrollSummaryAsync(selectedDate, selectedCampusId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading summary: {ex.Message}";
+            payrolls = null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ExportToPdf()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            var pdfBytes = await ReportService.GeneratePayrollSummaryPdfAsync(selectedDate, selectedCampusId);
+            var campusSuffix = selectedCampusId > 0 ? $"_{campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name?.Replace(" ", "_") ?? "Campus"}" : "";
+            var fileName = $"PayrollSummary_{selectedDate:yyyyMM}{campusSuffix}.pdf";
+            var outputDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PayrollSummaries");
+            if (!Directory.Exists(outputDirectory))
+            {
+                Directory.CreateDirectory(outputDirectory);
+            }
+            var filePath = Path.Combine(outputDirectory, fileName);
+            await File.WriteAllBytesAsync(filePath, pdfBytes);
+            await Launcher.OpenAsync(new OpenFileRequest
+                {
+                    File = new ReadOnlyFile(filePath)
+                });
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error exporting PDF: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ExportToExcel()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+
+            var bytes = await ReportService.ExportPayrollSummaryToExcelAsync(selectedDate, selectedCampusId);
+
+            var campusSuffix = selectedCampusId > 0
+                ? $"_{campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name?.Replace(" ", "_") ?? "Campus"}"
+                : "_AllCampuses";
+
+            var fileName = $"PayrollSummary_{selectedDate:yyyyMM}{campusSuffix}.xlsx";
+            var outputDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PayrollSummaries");
+
+            if (!Directory.Exists(outputDirectory))
+                Directory.CreateDirectory(outputDirectory);
+
+            var filePath = Path.Combine(outputDirectory, fileName);
+
+            try
+            {
+                await File.WriteAllBytesAsync(filePath, bytes);
+            }
+            catch (IOException)
+            {
+                var fallback = Path.Combine(outputDirectory, $"{Path.GetFileNameWithoutExtension(fileName)}_{DateTime.Now.Ticks}.xlsx");
+                await File.WriteAllBytesAsync(fallback, bytes);
+                filePath = fallback;
+            }
+
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(filePath) });
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error exporting Excel: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

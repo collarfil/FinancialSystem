@@ -1,0 +1,71 @@
+﻿@page "/reports/ledger-report"
+@inject IReportService ReportService
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.Services
+@using FinancialSystemApp.ViewModels
+
+<h3>Ledger Report</h3>
+
+<select @bind="AccountHeadId" class="form-select" disabled="@(!Accounts.Any())">
+    <option value="" disabled selected>Select an account</option>
+    @foreach (var a in Accounts)
+    {
+            <option value="@a.Id">@a.Name</option>
+    }
+</select>
+
+
+
+<InputDate TValue="DateTime" @bind-Value="StartDate" class="form-control"/>
+<InputDate TValue="DateTime" @bind-Value="EndDate" class="form-control" />
+
+<button @onclick="Load" class="btn btn-primary">View</button>
+<button @onclick="Export" class="btn btn-danger">Export Excel</button>
+
+@if (Report != null)
+{
+    <table class="table table-stripped table-bordered">
+        <tr><th>Date</th><th>Desc</th><th>Debit</th><th>Credit</th></tr>
+        @foreach(var e in Report.Entries)
+        {
+            <tr>
+                <td>@e.Date.ToShortDateString()</td>
+                <td>@e.JournalDescription</td>
+                <td>@e.Debit.ToString("C")</td>
+                <td>@e.Credit.ToString("C")</td>
+            </tr>
+        }
+        <tr>
+            <td colspan="2">Total</td>
+            <td>@Report.TotalDebit.ToString("C")</td>
+            <td>@Report.TotalCredit.ToString("C")</td>
+        </tr>
+        <tr>
+            <td colspan="2">Balance</td>
+            <td colspan="2">@Report.Balance.ToString("C")</td>
+        </tr>
+    </table>
+}
+
+@code {
+    int AccountHeadId;
+    DateTime StartDate = DateTime.Today.AddDays(-30);
+    DateTime EndDate = DateTime.Today;
+    LedgerReportViewModel? Report;
+    List<AccountHead> Accounts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Accounts = await ReportService.GetAllAccountsAsync();
+    }
+
+    async Task Load()
+    {
+        Report = await ReportService.GetLedgerAsync(AccountHeadId, StartDate, EndDate);
+    }
+
+    async Task Export()
+    {
+        // TODO: Implement Excel export
+    }
+}

@@ -1,0 +1,164 @@
+﻿@page "/reports/monthly-payments-report"
+@inject IReportService ReportService
+@inject FinancialDbContext DbContext
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.Services
+@using FinancialSystemApp.ViewModels
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Maui.Storage
+@using Microsoft.Maui.ApplicationModel
+
+<h3>Monthly Payments Report</h3>
+
+<EditForm Model="@this" OnValidSubmit="@LoadData">
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label>Select Campus: </label>
+            <select @bind="selectedCampusId" class="form-select">
+                <option value="0">All Campuses</option>
+                @foreach (var campus in campuses)
+                {
+                    <option value="@campus.Id">@campus.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label>Select Month: </label>
+            <InputDate Type="InputDateType.Month" @bind-Value="SelectedMonth" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <button type="submit" disabled="@isLoading" class="btn btn-primary">Load</button>
+            <button type="button" class="btn btn-secondary" @onclick="Reset" disabled="@isLoading">Reset</button>
+        </div>
+    </div>
+</EditForm>
+
+@if (isLoading)
+{
+    <p>Loading...</p>
+}
+else if (errorMessage != null)
+{
+    <p style="color: red;">@errorMessage</p>
+}
+else if (Payslips?.Any() == false)
+{
+    <p>No records found for @SelectedMonth.ToString("MMMM yyyy")@(selectedCampusId > 0 ? $" at {campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name}" : "").</p>
+}
+else
+{
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Employee</th>
+                <th>Department</th>
+                <th>Basic</th>
+                <th>Allowances</th>
+                <th>Deductions</th>
+                <th>Tax</th>
+                <th>Net Pay</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Payslips)
+            {
+                <tr>
+                    <td>@item.EmployeeName</td>
+                    <td>@item.Department</td>
+                    <td>@item.Basic.ToString("C")</td>
+                    <td>@item.Allowances.ToString("C")</td>
+                    <td>@item.Deductions.ToString("C")</td>
+                    <td>@item.Tax.ToString("C")</td>
+                    <td>@item.NetPay.ToString("C")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <button class="btn btn-danger" disabled="@(Payslips == null || isLoading)" @onclick="ExportPdf">Export to PDF</button>
+}
+
+@code {
+    private DateTime SelectedMonth { get; set; } = DateTime.Today;
+    private int selectedCampusId;
+    private List<Campus> campuses = new();
+    private List<PayslipViewModel> Payslips { get; set; } = new();
+    private bool isLoading = false;
+    private string errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            isLoading = true;
+            campuses = await DbContext.Campuses.ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading campuses: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            Payslips = await ReportService.GetPayslipsByMonthAsync(SelectedMonth, selectedCampusId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading payslips: {ex.Message}";
+            Payslips = new();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ExportPdf()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            var pdfBytes = await ReportService.GeneratePayslipPdfAsync(SelectedMonth, selectedCampusId);
+            var campusSuffix = selectedCampusId > 0 ? $"_{campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name?.Replace(" ", "_") ?? "Campus"}" : "";
+            var fileName = $"MonthlyPayments_{SelectedMonth:yyyyMM}{campusSuffix}.pdf";
+            var outputDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Payslips");
+            if (!Directory.Exists(outputDirectory))
+            {
+                Directory.CreateDirectory(outputDirectory);
+            }
+            var filePath = Path.Combine(outputDirectory, fileName);
+            await File.WriteAllBytesAsync(filePath, pdfBytes);
+            await Launcher.OpenAsync(new OpenFileRequest
+                {
+                    File = new ReadOnlyFile(filePath)
+                });
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error exporting PDF: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void Reset()
+    {
+        SelectedMonth = DateTime.Today;
+        selectedCampusId = 0;
+        Payslips = new();
+        errorMessage = null;
+    }
+}

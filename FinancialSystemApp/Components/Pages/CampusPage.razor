@@ -1,0 +1,145 @@
+﻿@page "/campus"
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.Core.Models
+@using FinancialSystemApp.Data
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext Db
+
+<h3><i class="fas fa-school"></i> Manage Campuses</h3>
+
+<EditForm Model="@campus" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="input-group mb-3">
+        <InputText class="form-control" @bind-Value="campus.Name" placeholder="Enter campus name" />
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save"></i> @((campus.Id == 0) ? "Add" : "Update")
+        </button>
+    </div>
+</EditForm>
+
+@if (!string.IsNullOrWhiteSpace(error))
+{
+        <div class="alert alert-danger">@error</div>
+}
+
+<PaginatedTable Items="campuses" Columns="campusColumns" PageSize="5" SearchSelector="@(c => c.Name)">
+    <Actions Context="c">
+        <button class="btn btn-sm btn-warning" @onclick="() => Edit(c)">
+            <i class="fas fa-edit"></i>
+        </button>
+        <button class="btn btn-sm btn-danger" @onclick="() => DeleteCampus(c.Id)">
+            <i class="fas fa-trash"></i>
+        </button>
+    </Actions>
+</PaginatedTable>
+
+@code {
+    private Campus campus = new();
+    private List<Campus> campuses = new();
+    private string error = "";
+
+    // Define columns properly (without RenderFragment)
+    private List<TableColumn<Campus>> campusColumns = new()
+    {
+        new TableColumn<Campus>
+        {
+            Header = "Name",
+            Render = c => c.Name
+        }
+    };
+
+    protected override void OnInitialized()
+    {
+        Load();
+    }
+
+    private void Load()
+    {
+        campuses = Db.Campuses.AsNoTracking().OrderBy(c => c.Name).ToList();
+    }
+
+    private void Edit(Campus c)
+    {
+        try
+        {
+            var result = Db.Campuses.Find(c.Id);
+            campus = result != null ? new Campus
+                {
+                    Id = result.Id,
+                    Name = result.Name
+                } : new Campus();
+        }
+        catch (Exception ex)
+        {
+            error = "Unable to edit campus: " + ex.Message;
+        }
+    }
+
+    private async Task DeleteCampus(int campusId)
+    {
+        error = "";
+        try
+        {
+            bool hasEmployees = await Db.Employees.AnyAsync(e => e.CampusId == campusId);
+            if (hasEmployees)
+            {
+                error = "Cannot delete this campus. It is associated with one or more employees.";
+                return;
+            }
+
+            var campusToDelete = await Db.Campuses.FindAsync(campusId);
+            if (campusToDelete != null)
+            {
+                Db.Campuses.Remove(campusToDelete);
+                await Db.SaveChangesAsync();
+                Load(); // Refresh the list
+            }
+        }
+        catch (Exception ex)
+        {
+            error = "Unable to delete campus: " + ex.Message;
+        }
+    }
+
+    private async Task Save()
+    {
+        error = "";
+
+        if (string.IsNullOrWhiteSpace(campus.Name))
+        {
+            error = "Campus name is required.";
+            return;
+        }
+
+        try
+        {
+            if (campus.Id == 0)
+            {
+                Db.Campuses.Add(campus);
+            }
+            else
+            {
+                var existing = Db.Campuses.Find(campus.Id);
+                if (existing != null)
+                {
+                    existing.Name = campus.Name;
+                }
+                else
+                {
+                    Db.Campuses.Attach(campus);
+                    Db.Entry(campus).State = EntityState.Modified;
+                }
+            }
+
+            await Db.SaveChangesAsync();
+            campus = new(); // Reset form
+            Load(); // Refresh table
+        }
+        catch (Exception ex)
+        {
+            error = "Error saving campus: " + ex.Message;
+        }
+    }
+}

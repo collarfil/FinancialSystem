@@ -1,0 +1,148 @@
+﻿@page "/reports/income-expenditure-analysis"
+@using FinancialSystemApp.ViewModels
+@using FinancialSystemApp.Core.Models
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext Db
+@inject IReportService ReportService
+
+<h3>Income & Expenditure Analysis</h3>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <label>Campus</label>
+        <select @bind="selectedCampusId" class="form-control">
+            <option value="0">-- Select Campus --</option>
+            @foreach (var campus in campuses)
+            {
+                <option value="@campus.Id">@campus.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label>Start Date</label>
+        <InputDate @bind-Value="startDate" class="form-control" />
+    </div>
+    <div class="col-md-3">
+        <label>End Date</label>
+        <InputDate @bind-Value="endDate" class="form-control" />
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+        <button class="btn btn-primary me-2" @onclick="LoadReport">Load</button>
+        <button class="btn btn-danger me-2" @onclick="ExportToPdf" disabled="@(!data.Any())">PDF</button>
+        <button class="btn btn-success" @onclick="ExportToExcel" disabled="@(!data.Any())">Excel</button>
+    </div>
+</div>
+
+@if (data.Any())
+{
+    <h5 class="text-center fw-bold">Income</h5>
+    <table class="table table-bordered table-sm">
+        <thead>
+            <tr>
+                <th>Date of Transaction</th>
+                <th>Income</th>
+                <th class="text-end">₦</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in data.Where(x => x.Type == "Income"))
+            {
+                <tr>
+                    <td>@item.DateofTransaction.ToString("dd/MM/yyyy")</td>
+                    <td>@item.Narration</td>
+                    <td class="text-end">@item.Amount.ToString("N2")</td>
+                </tr>
+            }
+            <tr class="fw-bold">
+                <td colspan="2">Total Income</td>
+                <td class="text-end">@totalIncome.ToString("N2")</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h5 class="text-center fw-bold mt-4">Expenditure</h5>
+    <table class="table table-bordered table-sm">
+        <thead>
+            <tr>
+                <th>Date of Transaction</th>
+                <th>Expenditure</th>
+                <th class="text-end">₦</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in data.Where(x => x.Type == "Expenditure"))
+            {
+                <tr>
+                    <td>@item.DateofTransaction.ToString("dd/MM/yyyy")</td>
+                    <td>@item.Narration</td>
+                    <td class="text-end">@item.Amount.ToString("N2")</td>
+                </tr>
+            }
+            <tr class="fw-bold">
+                <td colspan="2">Total Expenditure</td>
+                <td class="text-end">@totalExpenditure.ToString("N2")</td>
+            </tr>
+            <tr class="fw-bold">
+                <td colspan="2">Surplus / Deficit</td>
+                <td class="text-end">@surplus.ToString("N2")</td>
+            </tr>
+        </tbody>
+    </table>
+}
+else
+{
+    <p>No records found.</p>
+}
+
+@code {
+    private int selectedCampusId;
+    private string selectedCampusName = string.Empty;
+    private DateTime startDate = DateTime.Today.AddMonths(-1);
+    //private bool hasAttempted = false;
+    private DateTime endDate = DateTime.Today;
+    private List<Campus> campuses = new();
+    private List<IncomeExpenditureAnalysisViewModel> data = new();
+    private decimal totalIncome = 0;
+    private decimal totalExpenditure = 0;
+    private decimal surplus = 0;
+    private bool hasTriedLoad = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await Db.Campuses.OrderBy(c => c.Name).ToListAsync();
+    }
+
+    private async Task LoadReport()
+    {
+        hasTriedLoad = true;
+        if (selectedCampusId == 0)
+        {
+            data.Clear();
+            return;
+        }
+
+        data = await ReportService.GetIncomeExpenditureAnalysisAsync(selectedCampusId, startDate, endDate);
+        selectedCampusName = campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name ?? "";
+
+        totalIncome = data.Where(d => d.Type == "Income").Sum(x => x.Amount);
+        totalExpenditure = data.Where(d => d.Type == "Expenditure").Sum(x => x.Amount);
+        surplus = totalIncome - totalExpenditure;
+    }
+
+    private async Task ExportToPdf()
+    {
+        var bytes = await ReportService.ExportIncomeExpenditureAnalysisToPdfAsync(data, startDate, endDate);
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $"IncomeExpenditure_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.pdf");
+        await File.WriteAllBytesAsync(path, bytes);
+        await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+    }
+
+    private async Task ExportToExcel()
+    {
+        var bytes = await ReportService.ExportIncomeExpenditureAnalysisToExcelAsync(data, startDate, endDate);
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $"IncomeExpenditure_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.xlsx");
+        await File.WriteAllBytesAsync(path, bytes);
+        await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+    }
+}

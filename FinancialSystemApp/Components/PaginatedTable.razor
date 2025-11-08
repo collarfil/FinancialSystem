@@ -1,0 +1,123 @@
+﻿@using FinancialSystemApp.Components
+@using FinancialSystemApp.Core.Models
+@typeparam TItem
+<div class="table-container">
+    <!-- Search Input -->
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <label>Search:</label>
+            <input type="text" class="form-control" @bind="searchTerm" @bind:event="oninput" placeholder="Type to search..." />
+        </div>
+    </div>
+
+    <!-- Table -->
+    <table class="table table-striped table-bordered">
+        <thead>
+            <tr>
+                @foreach (var column in Columns)
+                {
+                    <th>@column.Header</th>
+                }
+                @if (HasActions)
+                {
+                    <th>Actions</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in PaginatedItems)
+            {
+                <tr>
+                    @foreach (var column in Columns)
+                    {
+                        <td>@column.Render(item)</td>
+                    }
+                    @if (HasActions)
+                    {
+                        <td>
+                            @Actions(item)
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <!-- Pagination Controls -->
+    @if (TotalPages > 1)
+    {
+        <nav aria-label="Page navigation">
+            <ul class="pagination">
+                <li class="page-item @(CurrentPage == 1 ? "disabled" : "")">
+                    <button class="page-link" @onclick="PreviousPage">Previous</button>
+                </li>
+                @for (int i = 1; i <= TotalPages; i++)
+                {
+                    <li class="page-item @(i == CurrentPage ? "active" : "")">
+                        <button class="page-link" @onclick="() => GoToPage(i)">@i</button>
+                    </li>
+                }
+                <li class="page-item @(CurrentPage == TotalPages ? "disabled" : "")">
+                    <button class="page-link" @onclick="NextPage">Next</button>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>
+
+@code {
+    [Parameter] public List<TItem> Items { get; set; } = new();
+    [Parameter] public List<TableColumn<TItem>> Columns { get; set; } = new();
+    [Parameter] public RenderFragment<TItem>? Actions { get; set; }
+    [Parameter] public Func<TItem, string>? SearchSelector { get; set; }
+    [Parameter] public int PageSize { get; set; } = 10;
+
+    private string searchTerm = "";
+    private int CurrentPage { get; set; } = 1;
+    private List<TItem> FilteredItems => ApplySearch(Items);
+    private List<TItem> PaginatedItems => FilteredItems
+        .Skip((CurrentPage - 1) * PageSize)
+        .Take(PageSize)
+        .ToList();
+    private int TotalPages => (int)Math.Ceiling((double)FilteredItems.Count / PageSize);
+    private bool HasActions => Actions != null;
+
+    private List<TItem> ApplySearch(List<TItem> items)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm) || SearchSelector == null)
+            return items;
+
+        return items.Where(item => SearchSelector(item)
+            .Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private void PreviousPage()
+    {
+        if (CurrentPage > 1)
+        {
+            CurrentPage--;
+        }
+    }
+
+    private void NextPage()
+    {
+        if (CurrentPage < TotalPages)
+        {
+            CurrentPage++;
+        }
+    }
+
+    private void GoToPage(int page)
+    {
+        if (page >= 1 && page <= TotalPages)
+        {
+            CurrentPage = page;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        CurrentPage = 1; // Reset to first page when data changes
+    }
+}

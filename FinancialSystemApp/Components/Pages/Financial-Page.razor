@@ -1,0 +1,151 @@
+﻿@page "/financial-page"
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.Core.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext DbContext
+@inject NavigationManager Navigation
+
+<h3>Add/Edit Income & Expenditure</h3>
+
+<EditForm Model="@financial" OnValidSubmit="@SaveFinancial">
+    <DataAnnotationsValidator />
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label>Campus</label>
+            <InputSelect @bind-Value="financial.CampusId" class="form-control">
+                <option value="0">Select Campus</option>
+                @foreach (var campus in campuses)
+                {
+                    <option value="@campus.Id">@campus.Name</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => financial.CampusId)" />
+        </div>
+        <div class="col-md-6">
+            <label>Date of Transaction</label>
+            <InputDate @bind-Value="financial.DateofTranscationn" class="form-control" />
+            <ValidationMessage For="@(() => financial.DateofTranscationn)" />
+        </div>
+        <div class="col-md-6">
+            <label>Narration</label>
+            <InputText @bind-Value="financial.Naration" class="form-control" />
+            <ValidationMessage For="@(() => financial.Naration)" />
+        </div>
+        <div class="col-md-6">
+            <label>Amount</label>
+            <InputNumber @bind-Value="financial.Amount" class="form-control" />
+            <ValidationMessage For="@(() => financial.Amount)" />
+        </div>
+        <div class="col-md-6">
+            <label>Type</label>
+            <InputSelect @bind-Value="financial.Type" class="form-control">
+                <option value="">Select Type</option>
+                <option value="Income">Income</option>
+                <option value="Expenditure">Expenditure</option>
+            </InputSelect>
+            <ValidationMessage For="@(() => financial.Type)" />
+        </div>
+        <div class="col-md-12 mt-3">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="button" class="btn btn-secondary ms-2" @onclick="() => financial = new()">Clear</button>
+        </div>
+    </div>
+</EditForm>
+
+<h4 class="text-center mt-4">Income & Expenditure</h4>
+<PaginatedTable Items="financials" Columns="financialColumns" PageSize="5" SearchSelector="@(fin => (fin.Naration ?? string.Empty) + (fin.Campus?.Name ?? string.Empty))">
+    <Actions Context="fin">
+        <button class="btn btn-primary btn-sm" @onclick="() => ViewFinancial(fin.Id)"><i class="fa fa-eye"></i> View</button>
+        <button class="btn btn-warning btn-sm text-dark" @onclick="() => EditFinancial(fin)"><i class="fa fa-edit"></i> Edit</button>
+        <button class="btn btn-danger btn-sm text-dark" @onclick="() => DeleteFinancial(fin.Id)"><i class="fa fa-trash"></i> Delete</button>
+    </Actions>
+</PaginatedTable>
+
+@code {
+    List<Financial> financials = [];
+    Financial financial = new();
+    List<Campus> campuses = [];
+
+    List<TableColumn<Financial>> financialColumns = new()
+    {
+        new TableColumn<Financial> { Header = "Campus", Render = fin => (object)(fin.Campus?.Name ?? "N/A") },
+        new TableColumn<Financial> { Header = "Date of Transaction", Render = fin => (object)fin.DateofTranscationn.ToString("MMM yyyy") },
+        new TableColumn<Financial> { Header = "Narration", Render = fin => (object)(fin.Naration ?? "N/A") },
+        new TableColumn<Financial> { Header = "Amount", Render = fin => (object)fin.Amount.ToString("C") },
+        new TableColumn<Financial> { Header = "Type", Render = fin => (object)(fin.Type ?? "N/A") }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await DbContext.Campuses.AsNoTracking().ToListAsync();
+        financials = await DbContext.Financials
+            .AsNoTracking()
+            .Include(f => f.Campus)
+            .ToListAsync();
+    }
+
+    async Task SaveFinancial()
+    {
+        if (financial.CampusId == 0 || string.IsNullOrEmpty(financial.Naration) || string.IsNullOrEmpty(financial.Type) || financial.Amount <= 0)
+        {
+            return;
+        }
+
+        if (financial.Id == 0)
+        {
+            DbContext.Financials.Add(financial);
+        }
+        else
+        {
+            var existing = await DbContext.Financials.FindAsync(financial.Id);
+            if (existing != null)
+            {
+                existing.CampusId = financial.CampusId;
+                existing.DateofTranscationn = financial.DateofTranscationn;
+                existing.Naration = financial.Naration;
+                existing.Amount = financial.Amount;
+                existing.Type = financial.Type;
+            }
+        }
+
+        await DbContext.SaveChangesAsync();
+        financial = new();
+        financials = await DbContext.Financials
+            .AsNoTracking()
+            .Include(f => f.Campus)
+            .ToListAsync();
+    }
+
+    void EditFinancial(Financial fin)
+    {
+        financial = new Financial
+        {
+            Id = fin.Id,
+            CampusId = fin.CampusId,
+            DateofTranscationn = fin.DateofTranscationn,
+            Naration = fin.Naration,
+            Amount = fin.Amount,
+            Type = fin.Type
+        };
+    }
+
+    async Task DeleteFinancial(int id)
+    {
+        var fin = await DbContext.Financials.FindAsync(id);
+        if (fin != null)
+        {
+            DbContext.Financials.Remove(fin);
+            await DbContext.SaveChangesAsync();
+            financials = await DbContext.Financials
+                .AsNoTracking()
+                .Include(f => f.Campus)
+                .ToListAsync();
+        }
+    }
+
+    void ViewFinancial(int id)
+    {
+        Navigation.NavigateTo($"/financial-page/view/{id}");
+    }
+}

@@ -1,0 +1,59 @@
+﻿@page "/"
+@using FinancialSystemApp.Services
+@inject UserService UserService
+@inject ICurrentUserService CurrentUserService
+@inject NavigationManager NavigationManager
+@layout EmptyLayout
+<h3>Login</h3>
+
+@if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <div class="alert alert-danger">@ErrorMessage</div>
+}
+
+<EditForm Model="@loginModel" OnValidSubmit="@HandleLogin">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row justify-content-center">
+        <h5 class="text-primary text-center"><i class="fa fa-lock fa-2x"></i> User Login</h5>
+        <div class="col-5">
+            <div class="mb-3">
+                <label>Username</label>
+                <InputText class="form-control" @bind-Value="loginModel.Username" />
+            </div>
+
+            <div class="mb-3">
+                <label>Password</label>
+                <InputText type="password" class="form-control" @bind-Value="loginModel.Password" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Login</button>
+        </div>
+    </div>
+    
+</EditForm>
+
+@code {
+    private LoginModel loginModel = new();
+    private string? ErrorMessage;
+
+    private async Task HandleLogin()
+    {
+        var user = await UserService.AuthenticateAsync(loginModel.Username, loginModel.Password);
+        if (user != null)
+        {
+            await CurrentUserService.LoginAsync(user.Username, user.Role);
+            NavigationManager.NavigateTo("dashboard", forceLoad: true);
+        }
+        else
+        {
+            ErrorMessage = "Invalid username or password.";
+        }
+    }
+
+    public class LoginModel
+    {
+        public string Username { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+}

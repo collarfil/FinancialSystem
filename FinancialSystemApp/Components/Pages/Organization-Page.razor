@@ -1,0 +1,105 @@
+﻿@page "/organization-page"
+@page "/organization"
+@using FinancialSystemApp.Core.Models
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext Db
+
+<h3>Add / Edit Organization</h3>
+
+<EditForm Model="@organization" OnValidSubmit="@SaveOrganization">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label>Name</label>
+            <InputText @bind-Value="organization.Name" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Address</label>
+            <InputText @bind-Value="organization.Address" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Phone</label>
+            <InputText @bind-Value="organization.Phone" class="form-control" />
+        </div>
+        <div class="col-md-12 mt-2">
+            <button class="btn btn-primary" type="submit">Save</button>
+            <button class="btn btn-secondary ms-2" type="button" @onclick="() => organization = new()">Clear</button>
+        </div>
+    </div>
+</EditForm>
+
+<h4 class="text-center mt-4">Organizations</h4>
+
+<PaginatedTable Items="organizations" Columns="organizationColumns" PageSize="5" SearchSelector="org => org.Name + org.Address + org.Phone">
+    <Actions Context="org">
+        <button class="btn btn-warning btn-sm text-dark" @onclick="() => EditOrganization(org)"><i class="fa fa-edit"></i> Edit</button>
+        <button class="btn btn-danger btn-sm text-dark" @onclick="() => DeleteOrganization(org.Id)"><i class="fa fa-trash"></i> Delete</button>
+    </Actions>
+</PaginatedTable>
+
+@code {
+    Organization organization = new();
+    List<Organization> organizations = new();
+
+    List<TableColumn<Organization>> organizationColumns = new()
+    {
+        new TableColumn<Organization> { Header = "Name", Render = org => org.Name },
+        new TableColumn<Organization> { Header = "Address", Render = org => org.Address ?? "-" },
+        new TableColumn<Organization> { Header = "Phone", Render = org => org.Phone ?? "-" }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        organizations = await Db.Organizations.AsNoTracking().ToListAsync();
+    }
+
+    async Task SaveOrganization()
+    {
+        if (string.IsNullOrWhiteSpace(organization.Name))
+            return;
+
+        if (organization.Id == 0)
+        {
+            Db.Organizations.Add(organization);
+        }
+        else
+        {
+            var existing = await Db.Organizations.FindAsync(organization.Id);
+            if (existing != null)
+            {
+                existing.Name = organization.Name;
+                existing.Address = organization.Address;
+                existing.Phone = organization.Phone;
+            }
+        }
+
+        await Db.SaveChangesAsync();
+        organization = new();
+        organizations = await Db.Organizations.AsNoTracking().ToListAsync();
+    }
+
+    void EditOrganization(Organization org)
+    {
+        organization = new()
+            {
+                Id = org.Id,
+                Name = org.Name,
+                Address = org.Address,
+                Phone = org.Phone
+            };
+    }
+
+    async Task DeleteOrganization(int id)
+    {
+        var org = await Db.Organizations.FindAsync(id);
+        if (org is not null)
+        {
+            Db.Organizations.Remove(org);
+            await Db.SaveChangesAsync();
+            organizations = await Db.Organizations.AsNoTracking().ToListAsync();
+        }
+    }
+}

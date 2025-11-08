@@ -1,0 +1,132 @@
+﻿@page "/reports/cooperative-contribution-report"
+@using FinancialSystemApp.Services
+@using FinancialSystemApp.ViewModels
+@using FinancialSystemApp.Core.Models
+@inject IReportService ReportService
+@inject FinancialSystemApp.Services.IFileDialogService FileDialogService
+@inject IPdfExportService PdfExportService
+
+<h3>Cooperative Contribution Report</h3>
+
+<EditForm Model="@this" OnValidSubmit="LoadData">
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label class="form-label">Filter Type</label>
+            <InputSelect @bind-Value="FilterType" class="form-control">
+                <option value="Month">By Month</option>
+                <option value="DateRange">By Date Range</option>
+            </InputSelect>
+        </div>
+        @if (FilterType == "Month")
+        {
+            <div class="col-md-3">
+                <label class="form-label">Month</label>
+                <InputDate @bind-Value="SelectedMonth" class="form-control" />
+            </div>
+        }
+        else
+        {
+            <div class="col-md-3">
+                <label class="form-label">From</label>
+                <InputDate @bind-Value="FromDate" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">To</label>
+                <InputDate @bind-Value="ToDate" class="form-control" />
+            </div>
+        }
+        <div class="col-md-3 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary me-2">Filter</button>
+            <button type="button" class="btn btn-secondary" @onclick="Reset">Reset</button>
+        </div>
+    </div>
+</EditForm>
+
+@if (Contributions?.Any() == true)
+{
+    <PaginatedTable Items="Contributions" Columns="contributionColumns" PageSize="5" SearchSelector="@(c => c.EmployeeName)">
+    </PaginatedTable>
+
+    <button class="btn btn-danger mt-3" @onclick="ExportPdf">Export to PDF</button>
+    <button class="btn btn-success mt-3 ms-2" @onclick="ExportExcel">Export to Excel</button>
+}
+else
+{
+    <p>No records found.</p>
+}
+
+@code {
+    public string FilterType { get; set; } = "Month";
+    public DateTime SelectedMonth { get; set; } = DateTime.Today;
+    public DateTime FromDate { get; set; } = DateTime.Today.AddMonths(-1);
+    public DateTime ToDate { get; set; } = DateTime.Today;
+    public List<CooperativeContributionViewModel> Contributions { get; set; } = new();
+    private List<TableColumn<CooperativeContributionViewModel>> contributionColumns = new()
+    {
+        new TableColumn<CooperativeContributionViewModel> { Header = "Employee", Render = c => c.EmployeeName },
+        new TableColumn<CooperativeContributionViewModel> { Header = "Campus", Render = c => c.Campus },
+        new TableColumn<CooperativeContributionViewModel> { Header = "Contribution Amount", Render = c => c.ContributionAmount.ToString("C") }
+    };
+
+    private async Task LoadData()
+    {
+        if (FilterType == "Month")
+        {
+            DateTime from = new DateTime(SelectedMonth.Year, SelectedMonth.Month, 1);
+            DateTime to = from.AddMonths(1).AddDays(-1);
+            Contributions = await ReportService.GetCooperativeContributionsAsync(from, to);
+        }
+        else
+        {
+            Contributions = await ReportService.GetCooperativeContributionsAsync(FromDate, ToDate);
+        }
+    }
+
+    private async Task ExportPdf()
+    {
+        var start = FilterType == "Month" ? SelectedMonth : FromDate;
+        var end = FilterType == "Month" ? SelectedMonth : ToDate;
+
+        var bytes = await ReportService.ExportCooperativeContributionToPdfAsync(Contributions, start, end);
+        var filePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $"CoopContribution_{start:yyyyMM}.pdf");
+
+        try
+        {
+            await File.WriteAllBytesAsync(filePath, bytes);
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(filePath) });
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine("File in use or cannot save: " + ex.Message);
+        }
+    }
+
+    private async Task ExportExcel()
+    {
+        var start = FilterType == "Month" ? SelectedMonth : FromDate;
+        var end = FilterType == "Month" ? SelectedMonth : ToDate;
+
+        var bytes = await ReportService.ExportCooperativeContributionToExcelAsync(Contributions, start, end);
+        var filePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $"CoopContribution_{start:yyyyMM}.xlsx");
+
+        try
+        {
+            await File.WriteAllBytesAsync(filePath, bytes);
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(filePath) });
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine("Excel export error: " + ex.Message);
+        }
+    }
+
+
+    private void Reset()
+    {
+        FilterType = "Month";
+        SelectedMonth = DateTime.Today;
+        FromDate = DateTime.Today.AddMonths(-1);
+        ToDate = DateTime.Today;
+        Contributions = new();
+    }
+}

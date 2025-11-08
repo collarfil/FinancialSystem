@@ -1,0 +1,227 @@
+﻿@page "/payroll"
+@using FinancialSystemApp.Core.Models
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext DbContext
+
+<h3>Payroll Entry (Grid)</h3>
+
+<div class="row mb-3">
+    <div class="col-3">
+        <label>Month</label>
+        <!-- now uses current system month (no AddMonths) -->
+        <input type="month" @bind="Month" class="form-control" readonly />
+    </div>
+    <div class="col-3">
+        <label>Campus</label>
+        <!-- @bind triggers CampusId setter which now loads employees -->
+        <select class="form-control" @bind="CampusId">
+            <option value="0">Select Campus</option>
+            @foreach (var campus in Campuses)
+            {
+                <option value="@campus.Id">@campus.Name</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(ErrorMessage))
+{
+    <p style="color:red">@ErrorMessage</p>
+}
+
+<p>Employees loaded: @PayrollEntries.Count</p>
+
+<table class="table table-bordered table-striped">
+    <thead>
+        <tr>
+            <th>Employee</th>
+            <th>Basic Salary</th>
+            <th>PTA Bonus</th>
+            <th>X'mas Bonus</th>
+            <th>Other Pay</th>
+            <th>Tax Ded</th>
+            <th>Loan</th>
+            <th>Cooperative</th>
+            <th>School Fee</th>
+            <th>Social Welfare</th>
+            <th>Other Charges</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (PayrollEntries.Any())
+        {
+            @foreach (var row in PayrollEntries)
+            {
+                <tr>
+                    <td>@row.EmployeeName</td>
+                    <td>@row.BasicSalary.ToString("N2")</td>
+                    <td><input type="number" @bind="row.PtaBonus" class="form-control" /></td>
+                    <td><input type="number" @bind="row.ChristmasBonus" class="form-control" /></td>
+                    <td><input type="number" @bind="row.AdditionalPay" class="form-control" /></td>
+                    <td><input type="number" @bind="row.Tax" class="form-control" /></td>
+                    <td><input type="number" @bind="row.LoanPayment" class="form-control" /></td>
+                    <td><input type="number" @bind="row.Cooperative" class="form-control" /></td>
+                    <td><input type="number" @bind="row.SchoolFee" class="form-control" /></td>
+                    <td><input type="number" @bind="row.SocialWelfare" class="form-control" /></td>
+                    <td><input type="number" @bind="row.OtherCharges" class="form-control" /></td>
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="11" class="text-center">No employees found for selected campus.</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<div class="mt-2">
+    <button class="btn btn-primary me-2" @onclick="SaveAll">Save Record</button>
+    <button class="btn btn-secondary" @onclick="ClearForm">Clear Record</button>
+</div>
+
+@code {
+    public List<Campus> Campuses { get; set; } = [];
+    public List<PayrollGridRow> PayrollEntries { get; set; } = [];
+    private int campusId;
+    public int CampusId
+    {
+        get => campusId;
+        set
+        {
+            if (campusId != value)
+            {
+                campusId = value;
+                // ensure LoadEmployees runs on the right sync context
+                _ = InvokeAsync(LoadEmployees);
+            }
+        }
+    }
+
+    // Use current system month (first day of current month)
+    public DateTime Month { get; set; } = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+
+    public string ErrorMessage { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Campuses = await DbContext.Campuses.AsNoTracking().ToListAsync();
+        // don't load employees until campus selected
+    }
+
+    private async Task LoadEmployees()
+    {
+        PayrollEntries.Clear();
+
+        if (CampusId == 0)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        var employees = await DbContext.Employees
+            .AsNoTracking()
+            .Where(e => e.CampusId == CampusId && e.IsActive)
+            .ToListAsync();
+
+        PayrollEntries = employees.Select(e => new PayrollGridRow
+            {
+                EmployeeId = e.Id,
+                EmployeeName = e.Name,
+                BasicSalary = e.BasicSalary ?? 0,
+            // optionally pre-fill loan payment or other defaults here
+            }).ToList();
+
+        StateHasChanged();
+    }
+
+    private async Task SaveAll()
+    {
+        ErrorMessage = "";
+
+        if (CampusId == 0)
+        {
+            ErrorMessage = "Please select a campus.";
+            return;
+        }
+
+        if (!PayrollEntries.Any())
+        {
+            ErrorMessage = "No payroll entries to save.";
+            return;
+        }
+
+        foreach (var entry in PayrollEntries)
+        {
+            // update existing payroll if present, otherwise add
+            var existing = await DbContext.Payrolls
+                .FirstOrDefaultAsync(p => p.EmployeeId == entry.EmployeeId
+                                          && p.Month.Year == Month.Year
+                                          && p.Month.Month == Month.Month);
+
+            if (existing != null)
+            {
+                existing.CampusId = CampusId;
+                existing.BasicSalary = entry.BasicSalary;
+                existing.PtaBonus = entry.PtaBonus;
+                existing.ChristmasBonus = entry.ChristmasBonus;
+                existing.AdditionalPay = entry.AdditionalPay;
+                existing.Tax = entry.Tax;
+                existing.LoanPayment = entry.LoanPayment;
+                existing.Cooperative = entry.Cooperative;
+                existing.SchoolFee = entry.SchoolFee;
+                existing.SocialWelfare = entry.SocialWelfare;
+                existing.OtherCharges = entry.OtherCharges;
+            }
+            else
+            {
+                var payroll = new Payroll
+                    {
+                        CampusId = CampusId,
+                        EmployeeId = entry.EmployeeId,
+                        Month = new DateTime(Month.Year, Month.Month, 1),
+                        BasicSalary = entry.BasicSalary,
+                        PtaBonus = entry.PtaBonus,
+                        ChristmasBonus = entry.ChristmasBonus,
+                        AdditionalPay = entry.AdditionalPay,
+                        Tax = entry.Tax,
+                        LoanPayment = entry.LoanPayment,
+                        Cooperative = entry.Cooperative,
+                        SchoolFee = entry.SchoolFee,
+                        SocialWelfare = entry.SocialWelfare,
+                        OtherCharges = entry.OtherCharges
+                    };
+                DbContext.Payrolls.Add(payroll);
+            }
+        }
+
+        await DbContext.SaveChangesAsync();
+        ErrorMessage = "Records saved.";
+        await LoadEmployees(); // refresh (in case updates changed anything)
+    }
+
+    private void ClearForm()
+    {
+        PayrollEntries.Clear();
+        CampusId = 0;
+        ErrorMessage = "";
+    }
+
+    public class PayrollGridRow
+    {
+        public int EmployeeId { get; set; }
+        public string EmployeeName { get; set; } = "";
+        public decimal BasicSalary { get; set; }
+        public decimal PtaBonus { get; set; }
+        public decimal ChristmasBonus { get; set; }
+        public decimal AdditionalPay { get; set; }
+        public decimal Tax { get; set; }
+        public decimal LoanPayment { get; set; }
+        public decimal Cooperative { get; set; }
+        public decimal SchoolFee { get; set; }
+        public decimal SocialWelfare { get; set; }
+        public decimal OtherCharges { get; set; }
+    }
+}

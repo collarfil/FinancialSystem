@@ -1,0 +1,105 @@
+﻿@using FinancialSystemApp.Data
+@using FinancialSystemApp.Core.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext Db
+
+@page "/user-login"
+
+<h3>User</h3>
+
+<EditForm Model="@user" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="input-group mb-3">
+        <InputText class="form-control" @bind-Value="user.Username" placeholder="Enter username" />
+        <InputText class="form-control" @bind-Value="user.Password" placeholder="Enter password" />
+        <InputText class="form-control" @bind-Value="user.Role" placeholder="Enter role" />
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save"></i> @((user.Id == 0) ? "Add" : "Update")
+        </button>
+    </div>
+</EditForm>
+
+<PaginatedTable Items="users" Columns="userColumns" PageSize="5" SearchSelector="@(u => u.Username + u.Role)">
+    <Actions Context="u">
+        <button class="btn btn-sm btn-warning" @onclick="() => Edit(u)">
+            <i class="fas fa-edit"></i>
+        </button>
+        <button class="btn btn-sm btn-danger" @onclick="() => Delete(u.Id)">
+            <i class="fas fa-trash"></i>
+        </button>
+    </Actions>
+</PaginatedTable>
+
+@code {
+    private User user = new();
+    private List<User> users = new();
+    private List<TableColumn<User>> userColumns = new()
+    {
+        new TableColumn<User> { Header = "Username", Render = u => u.Username },
+        new TableColumn<User> { Header = "Password", Render = u => u.Password },
+        new TableColumn<User> { Header = "Role", Render = u => u.Role }
+    };
+
+    protected override void OnInitialized()
+    {
+        Load();
+    }
+
+    private void Load()
+    {
+        users = Db.Users.AsNoTracking().OrderBy(u => u.Username).ToList();
+    }
+
+    private void Edit(User u)
+    {
+        user = Db.Users.Find(u.Id) ?? new User
+            {
+                Id = u.Id,
+                Username = u.Username,
+                Password = u.Password,
+                Role = u.Role
+            };
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(user.Username))
+            return;
+
+        if (user.Id == 0)
+        {
+            Db.Users.Add(user);
+        }
+        else
+        {
+            var existing = Db.Users.Find(user.Id);
+            if (existing != null)
+            {
+                existing.Username = user.Username;
+                existing.Password = user.Password;
+                existing.Role = user.Role;
+            }
+            else
+            {
+                Db.Users.Attach(user);
+                Db.Entry(user).State = EntityState.Modified;
+            }
+        }
+
+        await Db.SaveChangesAsync();
+        user = new();
+        Load();
+    }
+
+    private void Delete(int id)
+    {
+        var item = Db.Users.Find(id);
+        if (item != null)
+        {
+            Db.Users.Remove(item);
+            Db.SaveChanges();
+            Load();
+        }
+    }
+}

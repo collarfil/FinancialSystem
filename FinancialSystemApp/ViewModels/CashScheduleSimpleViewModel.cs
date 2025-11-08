@@ -1,0 +1,16 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace FinancialSystemApp.ViewModels
+{
+   public class CashScheduleSimpleViewModel
+    {
+        public string EmpNumber { get; set; }
+        public string EmployeeName { get; set; }
+        public decimal NetPay { get; set; }
+        public DateTime Date { get; set; }
+    }
+}

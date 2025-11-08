@@ -1,0 +1,212 @@
+﻿@page "/employee"
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
+@using FinancialSystemApp.Core.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext DbContext
+@inject NavigationManager Navigation
+
+<h3>Add/Edit Employee</h3>
+
+<EditForm Model="@employee" OnValidSubmit="@SaveEmployee">
+    <DataAnnotationsValidator />
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label>Employee Number</label>
+            <InputText @bind-Value="employee.EmpNumber" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Name</label>
+            <InputText @bind-Value="employee.Name" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Gender</label>
+            <InputSelect @bind-Value="employee.Gender" class="form-control">
+                <option value="">Select Gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+            </InputSelect>
+        </div>
+        <div class="col-md-6">
+            <label>Department</label>
+            <InputSelect @bind-Value="employee.Department" class="form-control">
+                <option value="">Select Department</option>
+                <option value="Teaching">Teaching</option>
+                <option value="Non-Teaching">Non-Teaching</option>
+                <option value="Contract">Contract</option>
+            </InputSelect>
+        </div>
+        <div class="col-md-6">
+            <label>Date of Employment</label>
+            <InputDate @bind-Value="employee.DOE" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Qualification</label>
+            <InputText @bind-Value="employee.Qualification" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Position</label>
+            <InputText @bind-Value="employee.Position" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Mode of Pay</label>
+            <InputSelect @bind-Value="employee.ModeOfPay" @onchange="OnModeOfPayChanged" class="form-control">
+                <option value="">Select Mode</option>
+                <option value="Bank">Bank</option>
+                <option value="Cash">Cash</option>
+            </InputSelect>
+        </div>
+        <div class="col-md-6">
+            <label>Bank Name</label>
+            <InputText @bind-Value="employee.BankName" class="form-control" disabled="@(employee.ModeOfPay == "Cash")" />
+        </div>
+        <div class="col-md-6">
+            <label>Account Number</label>
+            <InputText @bind-Value="employee.AccountNumber" class="form-control" disabled="@(employee.ModeOfPay == "Cash")" />
+        </div>
+        <div class="col-md-6">
+            <label>Basic Salary</label>
+            <InputNumber @bind-Value="employee.BasicSalary" class="form-control" />
+        </div>
+        <div class="col-md-6">
+            <label>Campus</label>
+            <InputSelect @bind-Value="employee.CampusId" class="form-control">
+                <option value="0">Select Campus</option>
+                @foreach (var campus in campuses)
+                {
+                        <option value="@campus.Id">@campus.Name</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="col-md-6 form-check">
+            <InputCheckbox @bind-Value="employee.IsActive" class="form-check-input" />
+            <label class="form-check-label">Active</label>
+        </div>
+        <div class="col-md-12 mt-3">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="button" class="btn btn-secondary ms-2" @onclick="() => employee = new()">Clear</button>
+        </div>
+    </div>
+</EditForm>
+
+<h4 class="text-center mt-4">Employees</h4>
+<PaginatedTable Items="employees" Columns="employeeColumns" PageSize="5" SearchSelector="@(emp => emp.Name + emp.Campus.Name)">
+    <Actions Context="emp">
+        <button class="btn btn-primary btn-sm" @onclick="() => ViewEmployee(emp.Id)"><i class="fa fa-eye"></i> View</button>
+        <button class="btn btn-warning btn-sm text-dark" @onclick="() => EditEmployee(emp)"><i class="fa fa-edit"></i> Edit</button>
+        <button class="btn btn-danger btn-sm text-dark" @onclick="() => DeleteEmployee(emp.Id)"><i class="fa fa-trash"></i> Delete</button>
+    </Actions>
+</PaginatedTable>
+
+@code {
+    List<Employee> employees = [];
+    Employee employee = new();
+    List<Campus> campuses = [];
+    List<TableColumn<Employee>> employeeColumns = new()
+    {
+        new TableColumn<Employee> { Header = "Employee Number", Render = emp => emp.EmpNumber },
+        new TableColumn<Employee> { Header = "Name", Render = emp => emp.Name },
+        new TableColumn<Employee> { Header = "Department", Render = emp => emp.Department },
+        new TableColumn<Employee> { Header = "Campus", Render = emp => emp.Campus.Name },
+        new TableColumn<Employee> { Header = "Salary", Render = emp => ((decimal)emp.BasicSalary).ToString("C") },
+        new TableColumn<Employee> { Header = "Active", Render = emp => emp.IsActive ? "Yes" : "No" }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await DbContext.Campuses.AsNoTracking().ToListAsync();
+        employees = await DbContext.Employees
+            .AsNoTracking()
+            .Include(e => e.Campus)
+            .ToListAsync();
+    }
+
+    async Task SaveEmployee()
+    {
+        if (string.IsNullOrEmpty(employee.Name) || string.IsNullOrEmpty(employee.EmpNumber) || employee.CampusId == 0 || employee.BasicSalary <= 0)
+        {
+            return;
+        }
+
+        if (employee.Id == 0)
+        {
+            DbContext.Employees.Add(employee);
+        }
+        else
+        {
+            var existing = await DbContext.Employees.FindAsync(employee.Id);
+            if (existing != null)
+            {
+                existing.EmpNumber = employee.EmpNumber;
+                existing.Name = employee.Name;
+                existing.Gender = employee.Gender;
+                existing.Department = employee.Department;
+                existing.DOE = employee.DOE;
+                existing.Qualification = employee.Qualification;
+                existing.Position = employee.Position;
+                existing.ModeOfPay = employee.ModeOfPay;
+                existing.BankName = employee.BankName;
+                existing.AccountNumber = employee.AccountNumber;
+                existing.BasicSalary = employee.BasicSalary;
+                existing.CampusId = employee.CampusId;
+                existing.IsActive = employee.IsActive;
+            }
+        }
+
+        await DbContext.SaveChangesAsync();
+        employee = new();
+        employees = await DbContext.Employees
+            .AsNoTracking()
+            .Include(e => e.Campus)
+            .ToListAsync();
+    }
+
+    void EditEmployee(Employee emp)
+    {
+        employee = new Employee
+            {
+                Id = emp.Id,
+                EmpNumber = emp.EmpNumber,
+                Name = emp.Name,
+                Gender = emp.Gender,
+                Department = emp.Department,
+                DOE = emp.DOE,
+                Qualification = emp.Qualification,
+                Position = emp.Position,
+                ModeOfPay = emp.ModeOfPay,
+                BankName = emp.BankName,
+                AccountNumber = emp.AccountNumber,
+                BasicSalary = emp.BasicSalary,
+                CampusId = emp.CampusId,
+                IsActive = emp.IsActive
+            };
+    }
+
+    async Task DeleteEmployee(int id)
+    {
+        var emp = await DbContext.Employees.FindAsync(id);
+        if (emp != null)
+        {
+            DbContext.Employees.Remove(emp);
+            await DbContext.SaveChangesAsync();
+            employees = await DbContext.Employees
+                .AsNoTracking()
+                .Include(e => e.Campus)
+                .ToListAsync();
+        }
+    }
+
+    void ViewEmployee(int id)
+    {
+        Navigation.NavigateTo($"/employee/view/{id}");
+    }
+
+    void OnModeOfPayChanged(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() == "Cash")
+        {
+            employee.BankName = string.Empty;
+            employee.AccountNumber = string.Empty;
+        }
+    }
+}

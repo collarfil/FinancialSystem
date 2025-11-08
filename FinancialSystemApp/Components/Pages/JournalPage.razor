@@ -1,0 +1,109 @@
+﻿@page "/journal"
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Core.Models
+@using FinancialSystemApp.Models
+@using Microsoft.EntityFrameworkCore
+@inject FinancialDbContext Db
+
+<h3>Journal Entry</h3>
+
+<EditForm Model="@newTxn" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="row mb-2">
+        <div class="col-md-3">
+            <InputDate @bind-Value="newTxn.Date" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <InputText @bind-Value="newTxn.Description" class="form-control" placeholder="Description" />
+        </div>
+        <div class="col-md-2">
+            <InputNumber @bind-Value="newTxn.Amount" class="form-control" placeholder="Amount" />
+        </div>
+        <div class="col-md-2">
+            <select @bind="newTxn.Type" class="form-select">
+                <option value="Debit">Debit</option>
+                <option value="Credit">Credit</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select @bind="newTxn.AccountId" class="form-select">
+                <option value="">-- Account --</option>
+                @foreach (var a in accounts)
+                {
+                    <option value="@a.Id">@a.Name</option>
+                }
+            </select>
+        </div>
+    </div>
+    <div class="form-group">
+    <button class="btn btn-success">Save</button>
+    </div>
+</EditForm>
+
+<hr />
+
+<h5>Journal Entries</h5>
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Account</th>
+            <th>Type</th>
+            <th>Amount</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var j in journals)
+        {
+            <tr>
+                <td>@j.JournalEntry?.Date.ToShortDateString()</td>
+                <td>@j.JournalEntry?.Description</td>
+                <td>@j.AccountHead?.Name</td>
+                <td>@(j.Debit > 0 ? "Debit" : "Credit")</td>
+                <td>@(j.Debit > 0 ? j.Debit : j.Credit).ToString("C")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    List<AccountHead> accounts = new();
+    List<Transaction> journals = new();
+    TransactionFormModel newTxn = new();
+
+    protected override void OnInitialized()
+    {
+        accounts = Db.AccountHeads.ToList();
+        journals = Db.Transactions
+            .Include(x => x.AccountHead)
+            .Include(x => x.JournalEntry)
+            .ToList();
+    }
+
+    void Save()
+    {
+        var journal = new JournalEntry
+            {
+                Date = newTxn.Date,
+                Description = newTxn.Description,
+                Transactions = new List<Transaction>
+            {
+                new Transaction
+                {
+                    AccountHeadId = newTxn.AccountId,
+                    Debit = newTxn.Type == "Debit" ? newTxn.Amount : 0,
+                    Credit = newTxn.Type == "Credit" ? newTxn.Amount : 0
+                }
+            }
+            };
+
+        Db.JournalEntries.Add(journal);
+        Db.SaveChanges();
+
+        journals = Db.Transactions.Include(x => x.AccountHead).ToList();
+        newTxn = new(); // reset form
+    }
+}

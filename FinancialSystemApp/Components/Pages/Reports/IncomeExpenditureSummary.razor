@@ -1,0 +1,111 @@
+﻿@page "/reports/income-expenditure-summary"
+@using Microsoft.EntityFrameworkCore
+@using FinancialSystemApp.Models
+@inject IReportService ReportService
+@inject FinancialDbContext Db
+@inject IPdfExportService PdfExportService
+
+<h3>Income and Expenditure Summary</h3>
+
+
+
+<div class="form-group">
+    <label>Select Campus:</label>
+    <select @bind="selectedCampusId" class="form-control">
+        <option value="0">-- Select Campus --</option>
+        @foreach (var campus in campuses)
+        {
+            <option value="@campus.Id">@campus.Name</option>
+        }
+    </select>
+
+    <label>From:</label>
+    <InputDate @bind-Value="startDate" class="form-control" />
+
+    <label>To:</label>
+    <InputDate @bind-Value="endDate" class="form-control" />
+
+    <div class="mt-2">
+        <button class="btn btn-primary" @onclick="LoadSummary">Load</button>
+        <button class="btn btn-success" @onclick="ExportSummaryToPdf">Export PDF</button>
+        <button class="btn btn-danger" @onclick="ExportSummaryToExcel">Export Excel</button>
+    </div>
+</div>
+
+@if (summary != null)
+{
+    <table class="table mt-3 table-bordered">
+        <thead>
+            <tr><th colspan="2">Summary</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Total Income</td>
+                <td>@summary.TotalIncome.ToString("C")</td>
+            </tr>
+            <tr>
+                <td>Total Expenditure</td>
+                <td>@summary.TotalExpenditure.ToString("C")</td>
+            </tr>
+            <tr>
+                <td>Surplus/Deficit</td>
+                <td>@(summary.Surplus >= 0 ? $"Surplus: {summary.Surplus:C}" : $"Deficit: {(-summary.Surplus):C}")</td>
+            </tr>
+        </tbody>
+    </table>
+}
+
+@code {
+    private int selectedCampusId;
+    private DateTime startDate = DateTime.Today.AddDays(-30);
+    private DateTime endDate = DateTime.Today;
+    private FinancialSummaryViewModel? summary;
+
+    List<Campus> campuses = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        campuses = await Db.Campuses.OrderBy(c => c.Name).ToListAsync();
+    }
+
+    private async Task LoadSummary()
+    {
+        summary = await ReportService.GetFinancialSummaryAsync(startDate, endDate, selectedCampusId);
+
+    }
+
+    private async Task ExportSummaryToPdf()
+    {
+        try
+        {
+            var result = await ReportService.ExportFinancialSummaryToPdfAsync(startDate, endDate, selectedCampusId);
+            var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+            var file = $"FinancialSummary_{timestamp}.pdf";
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), file);
+
+            await File.WriteAllBytesAsync(path, result);
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+        }
+        catch (IOException ex)
+        {
+            // You can log or show a UI message
+            Console.WriteLine("File access error: " + ex.Message);
+        }
+        // var result = await ReportService.ExportFinancialSummaryToPdfAsync(startDate, endDate, selectedCampusId);
+        // var file = $"FinancialSummary_{startDate:yyyyMMdd}_{endDate:yyyyMMdd}.pdf";
+        // var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), file);
+        // await File.WriteAllBytesAsync(path, result);
+        // await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+    }
+    private async Task ExportSummaryToExcel()
+    {
+        var summaryData = await ReportService.GetFinancialSummaryAsync(startDate, endDate, selectedCampusId);
+        var result = await ReportService.ExportFinancialSummaryToExcelAsync(summaryData);
+
+        var file = $"FinancialSummary_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), file);
+        await File.WriteAllBytesAsync(path, result);
+        await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(path) });
+    }
+
+}
