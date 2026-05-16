@@ -2,34 +2,384 @@
 @using FinancialSystemApp.Core.Models
 @using Microsoft.EntityFrameworkCore
 @inject FinancialDbContext Db
-
 @page "/user-login"
 
-<h3>User</h3>
+<div class="um-wrapper">
 
-<EditForm Model="@user" OnValidSubmit="Save">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
-    <div class="input-group mb-3">
-        <InputText class="form-control" @bind-Value="user.Username" placeholder="Enter username" />
-        <InputText class="form-control" @bind-Value="user.Password" placeholder="Enter password" />
-        <InputText class="form-control" @bind-Value="user.Role" placeholder="Enter role" />
-        <button type="submit" class="btn btn-primary">
-            <i class="fas fa-save"></i> @((user.Id == 0) ? "Add" : "Update")
-        </button>
+    <!-- ── Page Header ── -->
+    <div class="um-page-header">
+        <div class="um-title-block">
+            <div class="um-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+            </div>
+            <div>
+                <h2 class="um-title">User Management</h2>
+                <p class="um-subtitle">Create, update and manage system users</p>
+            </div>
+        </div>
+        <span class="um-badge @(user.Id == 0 ? "badge-new" : "badge-edit")">
+            @(user.Id == 0 ? "➕ New User" : "✏️ Editing User")
+        </span>
     </div>
-</EditForm>
 
-<PaginatedTable Items="users" Columns="userColumns" PageSize="5" SearchSelector="@(u => u.Username + u.Role)">
-    <Actions Context="u">
-        <button class="btn btn-sm btn-warning" @onclick="() => Edit(u)">
-            <i class="fas fa-edit"></i>
-        </button>
-        <button class="btn btn-sm btn-danger" @onclick="() => Delete(u.Id)">
-            <i class="fas fa-trash"></i>
-        </button>
-    </Actions>
-</PaginatedTable>
+    <!-- ── Form Card ── -->
+    <div class="um-form-card">
+        <div class="form-card-header">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+            </svg>
+            <span>@(user.Id == 0 ? "Add New User" : "Update User Details")</span>
+        </div>
+
+        <EditForm Model="@user" OnValidSubmit="Save">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="um-validation" />
+
+            <div class="form-fields-row">
+
+                <div class="um-field">
+                    <label class="um-label">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="8" r="4" />
+                            <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+                        </svg>
+                        Username
+                    </label>
+                    <div class="um-input-wrap">
+                        <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="8" r="4" />
+                            <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+                        </svg>
+                        <InputText class="um-input" @bind-Value="user.Username" placeholder="Enter username" />
+                    </div>
+                </div>
+
+                <div class="um-field">
+                    <label class="um-label">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                        Password
+                    </label>
+                    <div class="um-input-wrap">
+                        <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                        <InputText class="um-input" @bind-Value="user.Password" placeholder="Enter password" />
+                    </div>
+                </div>
+
+                <div class="um-field">
+                    <label class="um-label">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                            <path d="M2 17l10 5 10-5" />
+                            <path d="M2 12l10 5 10-5" />
+                        </svg>
+                        Role
+                    </label>
+                    <div class="um-input-wrap">
+                        <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                            <path d="M2 17l10 5 10-5" />
+                            <path d="M2 12l10 5 10-5" />
+                        </svg>
+                        <InputText class="um-input" @bind-Value="user.Role" placeholder="e.g. Admin, Cashier" />
+                    </div>
+                </div>
+
+                <div class="um-field um-field-btn">
+                    <label class="um-label um-label-hidden">Action</label>
+                    <button type="submit" class="um-btn-submit">
+                        @if (user.Id == 0)
+                        {
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="5" x2="12" y2="19" />
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg>
+                            <span>Add User</span>
+                        }
+                        else
+                        {
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                                <polyline points="17 21 17 13 7 13 7 21" />
+                                <polyline points="7 3 7 8 15 8" />
+                            </svg>
+                            <span>Update</span>
+                        }
+                    </button>
+                </div>
+
+            </div>
+        </EditForm>
+    </div>
+
+    <!-- ── Table Section ── -->
+    <div class="um-table-card">
+        <div class="table-card-header">
+            <div class="table-title-group">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="8" y1="6" x2="21" y2="6" />
+                    <line x1="8" y1="12" x2="21" y2="12" />
+                    <line x1="8" y1="18" x2="21" y2="18" />
+                    <line x1="3" y1="6" x2="3.01" y2="6" />
+                    <line x1="3" y1="12" x2="3.01" y2="12" />
+                    <line x1="3" y1="18" x2="3.01" y2="18" />
+                </svg>
+                <span>All System Users</span>
+            </div>
+            <span class="user-count-badge">@users.Count user(s)</span>
+        </div>
+
+        <div class="um-table-scroll">
+            <PaginatedTable Items="users" Columns="userColumns" PageSize="5" SearchSelector="@(u => u.Username + u.Role)">
+                <Actions Context="u">
+                    <button class="um-action-btn edit-btn" @onclick="() => Edit(u)" title="Edit user">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                        </svg>
+                        Edit
+                    </button>
+                    <button class="um-action-btn delete-btn" @onclick="() => Delete(u.Id)" title="Delete user">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                        </svg>
+                        Delete
+                    </button>
+                </Actions>
+            </PaginatedTable>
+        </div>
+    </div>
+
+</div>
+
+<style>
+    .um-wrapper {
+        --navy: #1a3c6e;
+        --navy-mid: #2756a8;
+        --navy-light: #3a6fd8;
+        --gold: #c8890a;
+        --gold-light: #f0c040;
+        --surface: #ffffff;
+        --bg: #eef2f9;
+        --border: #dce6f5;
+        --text-main: #1a2840;
+        --text-muted: #6a7e9c;
+        --red-bg: #fff1f1;
+        --red-brd: #f5c0c0;
+        --red-txt: #9b1c1c;
+        --amber-bg: #fffbf0;
+        --amber-brd: #f5de9a;
+        --amber-txt: #7a5500;
+        --radius: 12px;
+        --shadow-sm: 0 1px 4px rgba(26,60,110,0.08);
+        --shadow: 0 4px 24px rgba(26,60,110,0.12);
+        --shadow-lg: 0 8px 40px rgba(26,60,110,0.16);
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: #eef2f9;
+        padding: 32px 28px;
+        min-height: 100vh;
+        width: 100%;
+        box-sizing: border-box;
+        color: #1a2840;
+    }
+
+    /* ── Page Header ── */
+    .um-page-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 28px;
+    }
+
+    .um-title-block {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .um-icon {
+        width: 52px;
+        height: 52px;
+        background: linear-gradient(135deg, #1a3c6e 0%, #2756a8 100%);
+        color: #fff;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 6px 20px rgba(26,60,110,0.35);
+    }
+
+    .um-title {
+        margin: 0;
+        font-size: 1.4rem;
+        font-weight: 700;
+        color: #1a3c6e;
+        letter-spacing: -0.3px;
+    }
+
+    .um-subtitle {
+        margin: 3px 0 0;
+        font-size: 0.82rem;
+        color: #6a7e9c;
+    }
+
+    .um-badge {
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 7px 18px;
+        border-radius: 20px;
+        white-space: nowrap;
+        letter-spacing: 0.2px;
+    }
+
+    .badge-new {
+        background: #e8f0fe;
+        border: 1.5px solid #b5d0f7;
+        color: #2756a8;
+    }
+
+    .badge-edit {
+        background: #fffbf0;
+        border: 1.5px solid #f5de9a;
+        color: #7a5500;
+    }
+
+    /* ── Form Card ── */
+    .um-form-card {
+        background: #ffffff;
+        border: 1px solid #dce6f5;
+        border-radius: 14px;
+        box-shadow: 0 4px 24px rgba(26,60,110,0.10);
+        margin-bottom: 24px;
+        overflow: hidden;
+    }
+
+    .form-card-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 24px;
+        background: linear-gradient(135deg, #1a3c6e 0%, #2756a8 100%);
+        color: #fff;
+        font-size: 0.88rem;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        border-bottom: 3px solid #c8890a;
+        position: relative;
+    }
+
+        .form-card-header::after {
+            content: '';
+            position: absolute;
+            bottom: -3px;
+            left: 0;
+            width: 60px;
+            height: 3px;
+            background: #f0c040;
+        }
+
+    /* ── Input grid ── */
+    .form-fields-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr auto;
+        align-items: end;
+        gap: 20px;
+        padding: 28px 24px;
+    }
+
+    .um-field {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .um-field-btn {
+        padding-bottom: 1px;
+    }
+
+    .um-label {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #6a7e9c;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+    }
+
+    .um-label-hidden {
+        visibility: hidden;
+    }
+
+    /* Input with icon wrapper */
+    .um-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .input-icon {
+        position: absolute;
+        left: 13px;
+        color: #aab8d0;
+        pointer-events: none;
+        flex-shrink: 0;
+        z-index: 1;
+    }
+
+    .um-input {
+        width: 100%;
+        border: 1.5px solid #dce6f5;
+        border-radius: 10px;
+        padding: 11px 14px 11px 38px;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 0.88rem;
+        color: #1a2840;
+        background: #f7f9fe;
+        outline: none;
+        box-sizing: border-box;
+        transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+        .um-input::placeholder {
+            color: #b0bdd4;
+        }
+
+        .um-input:focus {
+            border-color: #2756a8;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(39,86,168,0.10);
+        }
+
+    .um-validation {
+        color: #9b1c1c;
+        font-size: 0.8rem;
+        padding: 0 24px 8px;
+    }
+
+    /* ── Submit Button ── */
+    .um-btn-submit {
+        display:
+</style>
 
 @code {
     private User user = new();
@@ -38,7 +388,7 @@
     {
         new TableColumn<User> { Header = "Username", Render = u => u.Username },
         new TableColumn<User> { Header = "Password", Render = u => u.Password },
-        new TableColumn<User> { Header = "Role", Render = u => u.Role }
+        new TableColumn<User> { Header = "Role",     Render = u => u.Role }
     };
 
     protected override void OnInitialized()
@@ -55,10 +405,10 @@
     {
         user = Db.Users.Find(u.Id) ?? new User
             {
-                Id = u.Id,
+                Id       = u.Id,
                 Username = u.Username,
                 Password = u.Password,
-                Role = u.Role
+                Role     = u.Role
             };
     }
 
@@ -78,7 +428,7 @@
             {
                 existing.Username = user.Username;
                 existing.Password = user.Password;
-                existing.Role = user.Role;
+                existing.Role     = user.Role;
             }
             else
             {

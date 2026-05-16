@@ -1,73 +1,237 @@
 ﻿@page "/reports/campus-payroll"
-@using FinancialSystemApp.ViewModels
+@inject IReportService ReportService
+@inject FinancialDbContext Db
+@using FinancialSystemApp.Data
+@using FinancialSystemApp.Models
 @using FinancialSystemApp.Services
-@inject ReportService ReportService
+@using FinancialSystemApp.ViewModels
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Maui.Storage
+@using Microsoft.Maui.ApplicationModel
 
 <h3>Campus Payroll Report</h3>
 
-<EditForm Model="@filter" OnValidSubmit="@LoadReport">
-    <DataAnnotationsValidator />
-    <ValidationSummary />
-    <div class="row g-3 mb-3">
-        <div class="col-md-3">
-            <label>Month</label>
-            <InputNumber @bind-Value="filter.Month" class="form-control" />
-        </div>
-        <div class="col-md-3">
-            <label>Year</label>
-            <InputNumber @bind-Value="filter.Year" class="form-control" />
-        </div>
-        <div class="col-md-3 align-self-end">
-            <button type="submit" class="btn btn-primary">Generate Report</button>
-        </div>
-    </div>
-</EditForm>
-
-@if (reportData != null)
-{
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th>Campus</th>
-                <th>Total Basic Salary</th>
-                <th>Total Allowances</th>
-                <th>Total Deductions</th>
-                <th>Total Net Pay</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in reportData)
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <label>Select Campus: </label>
+        <select @bind="selectedCampusId" class="form-select">
+            <option value="0">-- Select Campus --</option>
+            @foreach (var campus in campuses)
             {
-                <tr>
-                    <td>@item.CampusName</td>
-                    <td>@item.TotalBasicSalary.ToString("C")</td>
-                    <td>@item.TotalAllowances.ToString("C")</td>
-                    <td>@item.TotalDeductions.ToString("C")</td>
-                    <td>@item.TotalNetPay.ToString("C")</td>
-                </tr>
+                <option value="@campus.Id">@campus.Name</option>
             }
-        </tbody>
-    </table>
-    <button class="btn btn-success" @onclick="ExportToPdf">Export to PDF</button>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label>Select Month: </label>
+        <input type="month" @bind="selectedDate" class="form-control" />
+    </div>
+    <div class="form-group">
+        <button @onclick="LoadPayrolls" disabled="@isLoading || selectedCampusId == 0" class="btn btn-primary">Load Report</button>
+        <button @onclick="ExportToPdf" disabled="@(payrolls == null || isLoading)" class="btn btn-danger">Export to PDF</button>
+        <button @onclick="ExportToExcel" disabled="@(payrolls == null || isLoading)" class="btn btn-success">Export to Excel</button>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p>Loading...</p>
+}
+else if (errorMessage != null)
+{
+    <p style="color: red;">@errorMessage</p>
+}
+else if (payrolls == null)
+{
+    <p>Select a campus and month, then click "Load Report" to view the data.</p>
+}
+else if (payrolls.Count == 0)
+{
+    <p>No payroll data found for @selectedDate.ToString("MMMM yyyy") at @campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered table-sm">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Emp No.</th>
+                    <th>Department</th>
+                    <th>Position</th>
+                    <th class="text-end">Basic</th>
+                    <th class="text-end">PTA Bonus</th>
+                    <th class="text-end">Christmas Bonus</th>
+                    <th class="text-end">Add. Pay</th>
+                    <th class="text-end">Tax</th>
+                    <th class="text-end">Loan</th>
+                    <th class="text-end">School Fee</th>
+                    <th class="text-end">Soc. Welfare</th>
+                    <th class="text-end">Coop</th>
+                    <th class="text-end">Other</th>
+                    <th class="text-end">Allowances</th>
+                    <th class="text-end">Gross</th>
+                    <th class="text-end">Deductions</th>
+                    <th class="text-end">Net Pay</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var payroll in payrolls)
+                {
+                    <tr>
+                        <td>@payroll.Name</td>
+                        <td>@payroll.EmpNumber</td>
+                        <td>@payroll.Department</td>
+                        <td>@payroll.Position</td>
+                        <td class="text-end">@payroll.Basic.ToString("N2")</td>
+                        <td class="text-end">@payroll.PtaBonus.ToString("N2")</td>
+                        <td class="text-end">@payroll.ChristmasBonus.ToString("N2")</td>
+                        <td class="text-end">@payroll.AdditionalPay.ToString("N2")</td>
+                        <td class="text-end">@payroll.Tax.ToString("N2")</td>
+                        <td class="text-end">@payroll.LoanPayment.ToString("N2")</td>
+                        <td class="text-end">@payroll.SchoolFee.ToString("N2")</td>
+                        <td class="text-end">@payroll.SocialWelfare.ToString("N2")</td>
+                        <td class="text-end">@payroll.Cooperative.ToString("N2")</td>
+                        <td class="text-end">@payroll.OtherCharges.ToString("N2")</td>
+                        <td class="text-end">@payroll.Allowances.ToString("N2")</td>
+                        <td class="text-end">@payroll.Gross.ToString("N2")</td>
+                        <td class="text-end">@payroll.Deductions.ToString("N2")</td>
+                        <td class="text-end">@payroll.NetPay.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot class="fw-bold">
+                <tr>
+                    <td colspan="15" class="text-end">TOTAL:</td>
+                    <td class="text-end">@(payrolls.FirstOrDefault()?.TotalBasicSalary.ToString("N2") ?? "0.00")</td>
+                    
+                    <td class="text-end">@(payrolls.FirstOrDefault()?.TotalDeductions.ToString("N2") ?? "0.00")</td>
+                    <td class="text-end">@(payrolls.FirstOrDefault()?.NetPay.ToString("N2") ?? "0.00")</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
 }
 
 @code {
-    private class FilterModel
+    private DateTime selectedDate = DateTime.Now;
+    private int selectedCampusId = 0;
+    private List<Campus> campuses = new();
+    private List<CampusPayrollReportViewModel> payrolls = null;
+    private bool isLoading = false;
+    private string errorMessage = null;
+
+    protected override async Task OnInitializedAsync()
     {
-        public int Month { get; set; } = DateTime.Now.Month;
-        public int Year { get; set; } = DateTime.Now.Year;
+        try
+        {
+            isLoading = true;
+            campuses = await Db.Campuses.ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading campuses: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
-    private FilterModel filter = new();
-    private List<CampusPayrollReportViewModel> reportData;
-
-    private async Task LoadReport()
+    private async Task LoadPayrolls()
     {
-        reportData = await ReportService.GetCampusPayrollReportAsync(filter.Month, filter.Year);
+        if (selectedCampusId == 0)
+        {
+            errorMessage = "Please select a campus";
+            return;
+        }
+
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            payrolls = await ReportService.GetCampusPayrollReportAsync(selectedDate, selectedCampusId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading report: {ex.Message}";
+            payrolls = null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
     private async Task ExportToPdf()
     {
-        // Implement PDF export functionality using PdfService
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            var pdfBytes = await ReportService.GenerateCampusPayrollPdfAsync(selectedDate, selectedCampusId);
+            var campusName = campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name?.Replace(" ", "_") ?? "Campus";
+            var fileName = $"CampusPayroll_{campusName}_{selectedDate:yyyyMM}.pdf";
+            var outputDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PayrollReports");
+            if (!Directory.Exists(outputDirectory))
+            {
+                Directory.CreateDirectory(outputDirectory);
+            }
+            var filePath = Path.Combine(outputDirectory, fileName);
+            await File.WriteAllBytesAsync(filePath, pdfBytes);
+            await Launcher.OpenAsync(new OpenFileRequest
+            {
+                File = new ReadOnlyFile(filePath)
+            });
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error exporting PDF: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ExportToExcel()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+
+            var bytes = await ReportService.ExportCampusPayrollToExcelAsync(selectedDate, selectedCampusId);
+
+            var campusName = campuses.FirstOrDefault(c => c.Id == selectedCampusId)?.Name?.Replace(" ", "_") ?? "Campus";
+            var fileName = $"CampusPayroll_{campusName}_{selectedDate:yyyyMM}.xlsx";
+            var outputDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PayrollReports");
+
+            if (!Directory.Exists(outputDirectory))
+                Directory.CreateDirectory(outputDirectory);
+
+            var filePath = Path.Combine(outputDirectory, fileName);
+
+            try
+            {
+                await File.WriteAllBytesAsync(filePath, bytes);
+            }
+            catch (IOException)
+            {
+                var fallback = Path.Combine(outputDirectory, $"{Path.GetFileNameWithoutExtension(fileName)}_{DateTime.Now.Ticks}.xlsx");
+                await File.WriteAllBytesAsync(fallback, bytes);
+                filePath = fallback;
+            }
+
+            await Launcher.OpenAsync(new OpenFileRequest { File = new ReadOnlyFile(filePath) });
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error exporting Excel: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 }

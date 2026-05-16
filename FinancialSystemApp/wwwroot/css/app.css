@@ -1,5 +1,21 @@
-﻿html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+﻿
+html, body, #app, #app > div {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    min-height: 100vh;
+    background: #f2f5fb !important;
+}
+
+#app, .blazor-error-boundary {
+    height: 100%;
+    background: #f2f5fb;
+}
+
+/* Ensure the router outlet fills full height */
+.page, article, main {
+    background: #f2f5fb;
+    min-height: 100vh;
 }
 
 a, .btn-link {

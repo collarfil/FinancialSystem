@@ -482,7 +482,7 @@ namespace FinancialSystemApp.Services
                             table.Cell().Text(item.Name ?? "");
                             table.Cell().Text(item.CampusName ?? "");
                             table.Cell().Text(item.Basic.ToString("C"));
-                            table.Cell().Text(item.Allowances.ToString("C"));
+                            
                             table.Cell().Text(item.Gross.ToString("C"));
                             table.Cell().Text(item.Deductions.ToString("C"));
                             table.Cell().Text(item.NetPay.ToString("C"));
@@ -550,7 +550,7 @@ namespace FinancialSystemApp.Services
                             table.Cell().Text(item.Name ?? "");
                             table.Cell().Text(item.CampusName ?? "");
                             table.Cell().Text(item.Basic.ToString("C"));
-                            table.Cell().Text(item.Allowances.ToString("C"));
+                            
                             table.Cell().Text(item.Gross.ToString("C"));
                             table.Cell().Text(item.Deductions.ToString("C"));
                             table.Cell().Text(item.NetPay.ToString("C"));

@@ -29,7 +29,6 @@ namespace FinancialSystemApp.Models
         public decimal SocialWelfare { get; set; }
         public decimal Cooperative { get; set; }
         public decimal OtherCharges { get; set; }
-
         public decimal GrossPay => BasicSalary + PtaBonus + ChristmasBonus + AdditionalPay;
         public decimal Deductions => Tax + LoanPayment + SchoolFee + SocialWelfare + Cooperative + OtherCharges;
         public decimal NetPay => GrossPay - Deductions;

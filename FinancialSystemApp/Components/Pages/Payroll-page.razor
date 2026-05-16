@@ -4,88 +4,580 @@
 @using Microsoft.EntityFrameworkCore
 @inject FinancialDbContext DbContext
 
-<h3>Payroll Entry (Grid)</h3>
+<div class="payroll-wrapper">
 
-<div class="row mb-3">
-    <div class="col-3">
-        <label>Month</label>
-        <!-- now uses current system month (no AddMonths) -->
-        <input type="month" @bind="Month" class="form-control" readonly />
-    </div>
-    <div class="col-3">
-        <label>Campus</label>
-        <!-- @bind triggers CampusId setter which now loads employees -->
-        <select class="form-control" @bind="CampusId">
-            <option value="0">Select Campus</option>
-            @foreach (var campus in Campuses)
-            {
-                <option value="@campus.Id">@campus.Name</option>
-            }
-        </select>
-    </div>
-</div>
-
-@if (!string.IsNullOrEmpty(ErrorMessage))
-{
-    <p style="color:red">@ErrorMessage</p>
-}
-
-<p>Employees loaded: @PayrollEntries.Count</p>
-
-<table class="table table-bordered table-striped">
-    <thead>
-        <tr>
-            <th>Employee</th>
-            <th>Basic Salary</th>
-            <th>PTA Bonus</th>
-            <th>X'mas Bonus</th>
-            <th>Other Pay</th>
-            <th>Tax Ded</th>
-            <th>Loan</th>
-            <th>Cooperative</th>
-            <th>School Fee</th>
-            <th>Social Welfare</th>
-            <th>Other Charges</th>
-        </tr>
-    </thead>
-    <tbody>
-        @if (PayrollEntries.Any())
+    <div class="payroll-header">
+        <div class="payroll-title-block">
+            <span class="payroll-icon">&#128203;</span>
+            <div>
+                <h2 class="payroll-title">Payroll Entry</h2>
+                <p class="payroll-subtitle">Manage and process employee payroll records</p>
+            </div>
+        </div>
+        @if (IsEditMode)
         {
-            @foreach (var row in PayrollEntries)
-            {
-                <tr>
-                    <td>@row.EmployeeName</td>
-                    <td>@row.BasicSalary.ToString("N2")</td>
-                    <td><input type="number" @bind="row.PtaBonus" class="form-control" /></td>
-                    <td><input type="number" @bind="row.ChristmasBonus" class="form-control" /></td>
-                    <td><input type="number" @bind="row.AdditionalPay" class="form-control" /></td>
-                    <td><input type="number" @bind="row.Tax" class="form-control" /></td>
-                    <td><input type="number" @bind="row.LoanPayment" class="form-control" /></td>
-                    <td><input type="number" @bind="row.Cooperative" class="form-control" /></td>
-                    <td><input type="number" @bind="row.SchoolFee" class="form-control" /></td>
-                    <td><input type="number" @bind="row.SocialWelfare" class="form-control" /></td>
-                    <td><input type="number" @bind="row.OtherCharges" class="form-control" /></td>
+            <span class="badge-edit">&#9998; Edit Mode</span>
+        }
+    </div>
+
+    <!-- Controls Row -->
+    <div class="controls-card">
+        <div class="control-group">
+            <label class="control-label">Month</label>
+            <input type="month" class="form-ctrl"
+                   value="@Month.ToString("yyyy-MM")"
+                   @onchange="OnMonthChanged" />
+        </div>
+        <div class="control-group">
+            <label class="control-label">Campus</label>
+            <select class="form-ctrl" @bind="CampusId">
+                <option value="0">Select Campus</option>
+                @foreach (var campus in Campuses)
+                {
+                    <option value="@campus.Id">@campus.Name</option>
+                }
+            </select>
+        </div>
+        <div class="control-group control-actions">
+            <button class="btn-recall" @onclick="RecallPayroll" disabled="@(CampusId == 0)">
+                &#128257; Recall Payroll
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="@(ErrorMessage == "Records saved." || ErrorMessage.Contains("loaded") ? "alert-success" : "alert-error")">
+            <span class="alert-icon">@(ErrorMessage == "Records saved." || ErrorMessage.Contains("loaded") ? "✔" : "⚠")</span>
+            @ErrorMessage
+        </div>
+    }
+
+    <div class="table-meta">
+        <span class="employees-badge">
+            <span class="badge-dot"></span>
+            @PayrollEntries.Count employee(s) loaded
+        </span>
+        @if (IsEditMode)
+        {
+            <span class="edit-hint">&#9432; You are editing a recalled payroll. Changes will overwrite existing records.</span>
+        }
+    </div>
+
+    <!-- Table -->
+    <div class="table-scroll">
+        <table class="payroll-table">
+            <thead>
+                <tr class="thead-group">
+                    <th rowspan="2" class="col-name">Employee</th>
+                    <th colspan="4" class="group-earnings">Earnings</th>
+                    <th colspan="6" class="group-deductions">Deductions</th>
                 </tr>
-            }
-        }
-        else
-        {
-            <tr>
-                <td colspan="11" class="text-center">No employees found for selected campus.</td>
-            </tr>
-        }
-    </tbody>
-</table>
+                <tr class="thead-sub">
+                    <th>Basic Salary</th>
+                    <th>PTA Bonus</th>
+                    <th>X'mas Bonus</th>
+                    <th>Other Pay</th>
+                    <th>Tax Ded.</th>
+                    <th>Loan</th>
+                    <th>Cooperative</th>
+                    <th>School Fee</th>
+                    <th>Social Welfare</th>
+                    <th>Other Charges</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (PayrollEntries.Any())
+                {
+                    @foreach (var row in PayrollEntries)
+                    {
+                        <tr class="data-row">
+                            <td class="cell-name">@row.EmployeeName</td>
+                            <td class="cell-readonly">@row.BasicSalary.ToString("N2")</td>
+                            <td class="cell-input">
+                                <input type="number" class="num-input" @bind="row.PtaBonus" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input">
+                                <input type="number" class="num-input" @bind="row.ChristmasBonus" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input">
+                                <input type="number" class="num-input" @bind="row.AdditionalPay" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input deduction-cell">
+                                <input type="number" class="num-input deduction-input" @bind="row.Tax" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input deduction-cell">
+                                <input type="number" class="num-input deduction-input" @bind="row.LoanPayment" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input deduction-cell">
+                                <input type="number" class="num-input deduction-input" @bind="row.Cooperative" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input deduction-cell">
+                                <input type="number" class="num-input deduction-input" @bind="row.SchoolFee" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input deduction-cell">
+                                <input type="number" class="num-input deduction-input" @bind="row.SocialWelfare" min="0" step="0.01" />
+                            </td>
+                            <td class="cell-input deduction-cell">
+                                <input type="number" class="num-input deduction-input" @bind="row.OtherCharges" min="0" step="0.01" />
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="11" class="empty-state">
+                            <span class="empty-icon">&#128203;</span>
+                            <span>No employees found for the selected campus.</span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 
-<div class="mt-2">
-    <button class="btn btn-primary me-2" @onclick="SaveAll">Save Record</button>
-    <button class="btn btn-secondary" @onclick="ClearForm">Clear Record</button>
+    <!-- Footer Actions -->
+    <div class="action-bar">
+        <button class="btn-save" @onclick="SaveAll">
+            &#128190; @(IsEditMode ? "Update Record" : "Save Record")
+        </button>
+        <button class="btn-clear" @onclick="ClearForm">
+            &#10006; Clear Record
+        </button>
+    </div>
+
 </div>
+
+<!-- ══════════════════ Scoped Styles ══════════════════ -->
+<style>
+    /* ── Root Variables ── */
+    .payroll-wrapper {
+        --clr-bg: #f4f6fb;
+        --clr-surface: #ffffff;
+        --clr-primary: #1a3c6e;
+        --clr-primary-light: #2756a8;
+        --clr-accent: #e8a020;
+        --clr-earnings-bg: #eaf3ff;
+        --clr-earnings-txt: #1a3c6e;
+        --clr-deductions-bg: #fff4e5;
+        --clr-deductions-txt: #7a3d00;
+        --clr-row-odd: #f9fbff;
+        --clr-row-even: #ffffff;
+        --clr-border: #d0daf0;
+        --clr-input-border: #c0cfe8;
+        --clr-input-focus: #2756a8;
+        --clr-name-bg: #f0f4fc;
+        --clr-deduct-input: #fff9f0;
+        --radius: 10px;
+        --shadow: 0 4px 24px rgba(26,60,110,0.10);
+        font-family: 'Segoe UI', 'Helvetica Neue', sans-serif;
+        background: var(--clr-bg);
+        padding: 24px;
+        min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .payroll-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 20px;
+    }
+
+    .payroll-title-block {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .payroll-icon {
+        font-size: 2rem;
+        background: var(--clr-primary);
+        color: #fff;
+        width: 52px;
+        height: 52px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .payroll-title {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--clr-primary);
+        letter-spacing: -0.3px;
+    }
+
+    .payroll-subtitle {
+        margin: 2px 0 0;
+        font-size: 0.82rem;
+        color: #7a8db0;
+    }
+
+    .badge-edit {
+        background: #fff3cd;
+        border: 1.5px solid #e8a020;
+        color: #7a3d00;
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 5px 14px;
+        border-radius: 20px;
+    }
+
+    /* ── Controls Card ── */
+    .controls-card {
+        background: var(--clr-surface);
+        border: 1px solid var(--clr-border);
+        border-radius: var(--radius);
+        padding: 16px 20px;
+        display: flex;
+        gap: 20px;
+        align-items: flex-end;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+        box-shadow: var(--shadow);
+    }
+
+    .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        min-width: 180px;
+    }
+
+    .control-label {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #5a6a8a;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .form-ctrl {
+        border: 1.5px solid var(--clr-input-border);
+        border-radius: 7px;
+        padding: 8px 12px;
+        font-size: 0.92rem;
+        color: var(--clr-primary);
+        background: #f7f9fe;
+        outline: none;
+        transition: border-color 0.2s;
+    }
+
+        .form-ctrl:focus {
+            border-color: var(--clr-input-focus);
+            background: #fff;
+        }
+
+    .control-actions {
+        justify-content: flex-end;
+    }
+
+    .btn-recall {
+        background: var(--clr-primary);
+        color: #fff;
+        border: none;
+        border-radius: 7px;
+        padding: 9px 20px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+        white-space: nowrap;
+    }
+
+        .btn-recall:hover:not(:disabled) {
+            background: var(--clr-primary-light);
+            transform: translateY(-1px);
+        }
+
+        .btn-recall:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+    /* ── Alerts ── */
+    .alert-error, .alert-success {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 18px;
+        border-radius: 8px;
+        font-size: 0.88rem;
+        font-weight: 500;
+        margin-bottom: 12px;
+    }
+
+    .alert-error {
+        background: #fff0f0;
+        border: 1.5px solid #f5c0c0;
+        color: #8b1a1a;
+    }
+
+    .alert-success {
+        background: #f0fff4;
+        border: 1.5px solid #a8d5b5;
+        color: #1a5c2a;
+    }
+
+    .alert-icon {
+        font-size: 1rem;
+    }
+
+    /* ── Table Meta ── */
+    .table-meta {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+    }
+
+    .employees-badge {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.83rem;
+        color: #5a6a8a;
+        font-weight: 500;
+    }
+
+    .badge-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #28a745;
+        display: inline-block;
+    }
+
+    .edit-hint {
+        font-size: 0.8rem;
+        color: #7a5500;
+        background: #fff8e1;
+        padding: 4px 12px;
+        border-radius: 20px;
+        border: 1px solid #ffe0a0;
+    }
+
+    /* ── Table Scroll Wrapper ── */
+    .table-scroll {
+        overflow-x: auto;
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        border: 1px solid var(--clr-border);
+        background: var(--clr-surface);
+        margin-bottom: 18px;
+    }
+
+    /* ── Table ── */
+    .payroll-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.84rem;
+        min-width: 1100px;
+    }
+
+    /* Group header row */
+    .thead-group th {
+        padding: 10px 10px 8px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        border-bottom: 2px solid var(--clr-border);
+    }
+
+    .thead-group .col-name {
+        background: var(--clr-primary);
+        color: #fff;
+        text-align: left;
+        padding-left: 18px;
+        min-width: 180px;
+        border-right: 2px solid #fff2;
+        vertical-align: middle;
+    }
+
+    .group-earnings {
+        background: var(--clr-earnings-bg);
+        color: var(--clr-earnings-txt);
+        text-align: center;
+        border-right: 2px solid #c0d4f0;
+    }
+
+    .group-deductions {
+        background: var(--clr-deductions-bg);
+        color: var(--clr-deductions-txt);
+        text-align: center;
+    }
+
+    /* Sub-header row */
+    .thead-sub th {
+        background: #f0f5ff;
+        color: #3a5080;
+        font-size: 0.74rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        padding: 7px 8px;
+        text-align: center;
+        border-bottom: 2px solid var(--clr-primary);
+        white-space: nowrap;
+    }
+
+        .thead-sub th:nth-child(n+5) {
+            background: #fff8ef;
+            color: #7a4800;
+        }
+
+    /* Body rows */
+    .data-row:nth-child(odd) {
+        background: var(--clr-row-odd);
+    }
+
+    .data-row:nth-child(even) {
+        background: var(--clr-row-even);
+    }
+
+    .data-row:hover {
+        background: #eef4ff;
+    }
+
+    .data-row td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #e8eef8;
+        vertical-align: middle;
+    }
+
+    .cell-name {
+        font-weight: 600;
+        color: var(--clr-primary);
+        background: var(--clr-name-bg);
+        padding-left: 18px !important;
+        border-right: 2px solid var(--clr-border);
+        white-space: nowrap;
+    }
+
+    .cell-readonly {
+        text-align: right;
+        color: #2756a8;
+        font-weight: 600;
+        font-family: 'Courier New', monospace;
+        padding-right: 14px;
+        background: #f0f5ff;
+        border-right: 1px dashed #c0d0f0;
+    }
+
+    .cell-input {
+        padding: 4px 4px;
+    }
+
+    .deduction-cell {
+        background: #fffaf3;
+    }
+
+    .num-input {
+        width: 100%;
+        min-width: 90px;
+        border: 1.5px solid var(--clr-input-border);
+        border-radius: 5px;
+        padding: 5px 8px;
+        font-size: 0.83rem;
+        text-align: right;
+        color: #1a3050;
+        background: #fff;
+        outline: none;
+        transition: border-color 0.18s, box-shadow 0.18s;
+        box-sizing: border-box;
+    }
+
+        .num-input:focus {
+            border-color: var(--clr-input-focus);
+            box-shadow: 0 0 0 3px rgba(39,86,168,0.12);
+        }
+
+    .deduction-input {
+        background: var(--clr-deduct-input);
+        border-color: #e8c890;
+    }
+
+        .deduction-input:focus {
+            border-color: var(--clr-accent);
+            box-shadow: 0 0 0 3px rgba(232,160,32,0.12);
+        }
+
+    /* Empty state */
+    .empty-state {
+        text-align: center;
+        padding: 48px 20px;
+        color: #9aaacb;
+        font-size: 0.92rem;
+    }
+
+    .empty-icon {
+        font-size: 2rem;
+        display: block;
+        margin-bottom: 8px;
+    }
+
+    /* ── Action Bar ── */
+    .action-bar {
+        display: flex;
+        gap: 12px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+
+    .btn-save {
+        background: linear-gradient(135deg, var(--clr-primary) 0%, var(--clr-primary-light) 100%);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 28px;
+        font-size: 0.92rem;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 3px 12px rgba(26,60,110,0.25);
+        transition: transform 0.15s, box-shadow 0.15s;
+        letter-spacing: 0.2px;
+    }
+
+        .btn-save:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 18px rgba(26,60,110,0.30);
+        }
+
+        .btn-save:active {
+            transform: translateY(0);
+        }
+
+    .btn-clear {
+        background: #fff;
+        color: #6a7a9a;
+        border: 1.5px solid #c8d4e8;
+        border-radius: 8px;
+        padding: 10px 22px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+        .btn-clear:hover {
+            border-color: #9aaacb;
+            color: var(--clr-primary);
+            background: #f4f6fb;
+        }
+</style>
 
 @code {
     public List<Campus> Campuses { get; set; } = [];
     public List<PayrollGridRow> PayrollEntries { get; set; } = [];
     private int campusId;
+    public bool IsEditMode { get; set; } = false;
+
     public int CampusId
     {
         get => campusId;
@@ -94,26 +586,35 @@
             if (campusId != value)
             {
                 campusId = value;
-                // ensure LoadEmployees runs on the right sync context
+                IsEditMode = false;
                 _ = InvokeAsync(LoadEmployees);
             }
         }
     }
 
-    // Use current system month (first day of current month)
     public DateTime Month { get; set; } = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
 
     public string ErrorMessage { get; set; } = "";
 
+    // ── Handle month picker change ──
+    private void OnMonthChanged(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value?.ToString() + "-01", out var parsed))
+        {
+            Month = parsed;
+            IsEditMode = false;
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         Campuses = await DbContext.Campuses.AsNoTracking().ToListAsync();
-        // don't load employees until campus selected
     }
 
     private async Task LoadEmployees()
     {
         PayrollEntries.Clear();
+        IsEditMode = false;
 
         if (CampusId == 0)
         {
@@ -127,16 +628,73 @@
             .ToListAsync();
 
         PayrollEntries = employees.Select(e => new PayrollGridRow
-            {
-                EmployeeId = e.Id,
-                EmployeeName = e.Name,
-                BasicSalary = e.BasicSalary ?? 0,
-            // optionally pre-fill loan payment or other defaults here
-            }).ToList();
+        {
+            EmployeeId = e.Id,
+            EmployeeName = e.Name,
+            BasicSalary = e.BasicSalary ?? 0,
+        }).ToList();
 
         StateHasChanged();
     }
 
+    // ── NEW: Recall saved payroll for editing ──
+    private async Task RecallPayroll()
+    {
+        ErrorMessage = "";
+
+        if (CampusId == 0)
+        {
+            ErrorMessage = "Please select a campus before recalling.";
+            return;
+        }
+
+        // Load employees first (to build the row list)
+        var employees = await DbContext.Employees
+            .AsNoTracking()
+            .Where(e => e.CampusId == CampusId && e.IsActive)
+            .ToListAsync();
+
+        // Load saved payroll records for this campus + month
+        var savedPayrolls = await DbContext.Payrolls
+            .AsNoTracking()
+            .Where(p => p.CampusId == CampusId
+                     && p.Month.Year == Month.Year
+                     && p.Month.Month == Month.Month)
+            .ToListAsync();
+
+        if (!savedPayrolls.Any())
+        {
+            ErrorMessage = "No saved payroll found for the selected campus and month.";
+            return;
+        }
+
+        // Merge: for each employee, fill in saved values if available
+        PayrollEntries = employees.Select(e =>
+        {
+            var saved = savedPayrolls.FirstOrDefault(p => p.EmployeeId == e.Id);
+            return new PayrollGridRow
+            {
+                EmployeeId = e.Id,
+                EmployeeName = e.Name,
+                BasicSalary = saved?.BasicSalary ?? e.BasicSalary ?? 0,
+                PtaBonus = saved?.PtaBonus ?? 0,
+                ChristmasBonus = saved?.ChristmasBonus ?? 0,
+                AdditionalPay = saved?.AdditionalPay ?? 0,
+                Tax = saved?.Tax ?? 0,
+                LoanPayment = saved?.LoanPayment ?? 0,
+                Cooperative = saved?.Cooperative ?? 0,
+                SchoolFee = saved?.SchoolFee ?? 0,
+                SocialWelfare = saved?.SocialWelfare ?? 0,
+                OtherCharges = saved?.OtherCharges ?? 0,
+            };
+        }).ToList();
+
+        IsEditMode = true;
+        ErrorMessage = $"Payroll for {Month:MMMM yyyy} loaded successfully. You may now edit and save.";
+        StateHasChanged();
+    }
+
+    // ── Original SaveAll — unchanged logic ──
     private async Task SaveAll()
     {
         ErrorMessage = "";
@@ -155,11 +713,10 @@
 
         foreach (var entry in PayrollEntries)
         {
-            // update existing payroll if present, otherwise add
             var existing = await DbContext.Payrolls
                 .FirstOrDefaultAsync(p => p.EmployeeId == entry.EmployeeId
-                                          && p.Month.Year == Month.Year
-                                          && p.Month.Month == Month.Month);
+                                       && p.Month.Year == Month.Year
+                                       && p.Month.Month == Month.Month);
 
             if (existing != null)
             {
@@ -178,34 +735,37 @@
             else
             {
                 var payroll = new Payroll
-                    {
-                        CampusId = CampusId,
-                        EmployeeId = entry.EmployeeId,
-                        Month = new DateTime(Month.Year, Month.Month, 1),
-                        BasicSalary = entry.BasicSalary,
-                        PtaBonus = entry.PtaBonus,
-                        ChristmasBonus = entry.ChristmasBonus,
-                        AdditionalPay = entry.AdditionalPay,
-                        Tax = entry.Tax,
-                        LoanPayment = entry.LoanPayment,
-                        Cooperative = entry.Cooperative,
-                        SchoolFee = entry.SchoolFee,
-                        SocialWelfare = entry.SocialWelfare,
-                        OtherCharges = entry.OtherCharges
-                    };
+                {
+                    CampusId = CampusId,
+                    EmployeeId = entry.EmployeeId,
+                    Month = new DateTime(Month.Year, Month.Month, 1),
+                    BasicSalary = entry.BasicSalary,
+                    PtaBonus = entry.PtaBonus,
+                    ChristmasBonus = entry.ChristmasBonus,
+                    AdditionalPay = entry.AdditionalPay,
+                    Tax = entry.Tax,
+                    LoanPayment = entry.LoanPayment,
+                    Cooperative = entry.Cooperative,
+                    SchoolFee = entry.SchoolFee,
+                    SocialWelfare = entry.SocialWelfare,
+                    OtherCharges = entry.OtherCharges
+                };
                 DbContext.Payrolls.Add(payroll);
             }
         }
 
         await DbContext.SaveChangesAsync();
+        IsEditMode = false;
         ErrorMessage = "Records saved.";
-        await LoadEmployees(); // refresh (in case updates changed anything)
+        await LoadEmployees();
     }
 
+    // ── Original ClearForm — unchanged ──
     private void ClearForm()
     {
         PayrollEntries.Clear();
         CampusId = 0;
+        IsEditMode = false;
         ErrorMessage = "";
     }
 

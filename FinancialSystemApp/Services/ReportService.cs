@@ -39,8 +39,651 @@ namespace FinancialSystemApp.Services
             _pdfExportService = pdfExportService;
             _excelExportService = excelExportService;
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
+           
         }
+
+        // Add these methods to your ReportService class
+
+        public async Task<List<BankScheduleSimpleViewModel>> GetBankScheduleSimpleAsync(DateTime month, int campusId = 0)
+        {
+            try
+            {
+                var startDate = new DateTime(month.Year, month.Month, 1);
+                var endDate = startDate.AddMonths(1).AddDays(-1);
+
+                var query = _Db.Payrolls
+                    .Include(p => p.Employee)
+                    .Include(p => p.Campus)
+                    .Where(p => p.Month >= startDate && p.Month <= endDate)
+                    .Where(p => p.Employee.ModeOfPay == "Bank");
+
+                if (campusId > 0)
+                {
+                    query = query.Where(p => p.CampusId == campusId);
+                }
+
+                var payrolls = await query.ToListAsync();
+
+                return payrolls
+                    .Where(p => p.Employee != null)
+                    .Select(p => new BankScheduleSimpleViewModel
+                    {
+                        EmpNumber = p.Employee.EmpNumber ?? "",
+                        EmployeeName = p.Employee.Name ?? "",
+                        AccountNumber = p.Employee.AccountNumber ?? "",
+                        BankName = p.Employee.BankName ?? "",
+                        NetPay = p.NetPay,
+                        Date = p.Month
+                    })
+                    .OrderBy(p => p.EmployeeName)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetBankScheduleSimpleAsync");
+                return new List<BankScheduleSimpleViewModel>();
+            }
+        }
+
+        public async Task<List<BankScheduleDetailedViewModel>> GetBankScheduleDetailedAsync(DateTime month, int campusId = 0)
+        {
+            try
+            {
+                var startDate = new DateTime(month.Year, month.Month, 1);
+                var endDate = startDate.AddMonths(1).AddDays(-1);
+
+                var query = _Db.Payrolls
+                    .Include(p => p.Employee)
+                    .Include(p => p.Campus)
+                    .Where(p => p.Month >= startDate && p.Month <= endDate)
+                    .Where(p => p.Employee.ModeOfPay == "Bank");
+
+                if (campusId > 0)
+                {
+                    query = query.Where(p => p.CampusId == campusId);
+                }
+
+                var payrolls = await query.ToListAsync();
+
+                return payrolls
+                    .Where(p => p.Employee != null)
+                    .Select(p => new BankScheduleDetailedViewModel
+                    {
+                        EmpNumber = p.Employee.EmpNumber ?? "",
+                        EmployeeName = p.Employee.Name ?? "",
+                        AccountNumber = p.Employee.AccountNumber ?? "",
+                        BankName = p.Employee.BankName ?? "",
+                        GrossPay = p.GrossPay,
+                        Deductions = p.Deductions,
+                        NetPay = p.NetPay,
+                        Date = p.Month
+                    })
+                    .OrderBy(p => p.EmployeeName)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetBankScheduleDetailedAsync");
+                return new List<BankScheduleDetailedViewModel>();
+            }
+        }
+
+        public async Task<List<CashScheduleSimpleViewModel>> GetCashScheduleSimpleAsync(DateTime month, int campusId = 0)
+        {
+            try
+            {
+                var startDate = new DateTime(month.Year, month.Month, 1);
+                var endDate = startDate.AddMonths(1).AddDays(-1);
+
+                var query = _Db.Payrolls
+                    .Include(p => p.Employee)
+                    .Include(p => p.Campus)
+                    .Where(p => p.Month >= startDate && p.Month <= endDate)
+                    .Where(p => p.Employee.ModeOfPay == "Cash");
+
+                if (campusId > 0)
+                {
+                    query = query.Where(p => p.CampusId == campusId);
+                }
+
+                var payrolls = await query.ToListAsync();
+
+                return payrolls
+                    .Where(p => p.Employee != null)
+                    .Select(p => new CashScheduleSimpleViewModel
+                    {
+                        EmpNumber = p.Employee.EmpNumber ?? "",
+                        EmployeeName = p.Employee.Name ?? "",
+                        NetPay = p.NetPay,
+                        Date = p.Month
+                    })
+                    .OrderBy(p => p.EmployeeName)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetCashScheduleSimpleAsync");
+                return new List<CashScheduleSimpleViewModel>();
+            }
+        }
+
+        public async Task<List<CashScheduleDetailedViewModel>> GetCashScheduleDetailedAsync(DateTime month, int campusId = 0)
+        {
+            try
+            {
+                var startDate = new DateTime(month.Year, month.Month, 1);
+                var endDate = startDate.AddMonths(1).AddDays(-1);
+
+                var query = _Db.Payrolls
+                    .Include(p => p.Employee)
+                    .Include(p => p.Campus)
+                    .Where(p => p.Month >= startDate && p.Month <= endDate)
+                    .Where(p => p.Employee.ModeOfPay == "Cash");
+
+                if (campusId > 0)
+                {
+                    query = query.Where(p => p.CampusId == campusId);
+                }
+
+                var payrolls = await query.ToListAsync();
+
+                return payrolls
+                    .Where(p => p.Employee != null)
+                    .Select(p => new CashScheduleDetailedViewModel
+                    {
+                        EmpNumber = p.Employee.EmpNumber ?? "",
+                        EmployeeName = p.Employee.Name ?? "",
+                        GrossPay = p.GrossPay,
+                        Deductions = p.Deductions,
+                        NetPay = p.NetPay,
+                        Date = p.Month
+                    })
+                    .OrderBy(p => p.EmployeeName)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetCashScheduleDetailedAsync");
+                return new List<CashScheduleDetailedViewModel>();
+            }
+        }
+
+        public async Task<byte[]> ExportPaymentScheduleToPdfAsync(string paymentMode, string viewType, DateTime month, int campusId = 0)
+        {
+            try
+            {
+                if (paymentMode == "Bank" && viewType == "Simple")
+                {
+                    var data = await GetBankScheduleSimpleAsync(month, campusId);
+                    return GeneratePaymentSchedulePdf(data, month, campusId, paymentMode, viewType);
+                }
+                else if (paymentMode == "Bank" && viewType == "Detailed")
+                {
+                    var data = await GetBankScheduleDetailedAsync(month, campusId);
+                    return GeneratePaymentSchedulePdf(data, month, campusId, paymentMode, viewType);
+                }
+                else if (paymentMode == "Cash" && viewType == "Simple")
+                {
+                    var data = await GetCashScheduleSimpleAsync(month, campusId);
+                    return GeneratePaymentSchedulePdf(data, month, campusId, paymentMode, viewType);
+                }
+                else if (paymentMode == "Cash" && viewType == "Detailed")
+                {
+                    var data = await GetCashScheduleDetailedAsync(month, campusId);
+                    return GeneratePaymentSchedulePdf(data, month, campusId, paymentMode, viewType);
+                }
+
+                return Array.Empty<byte>();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in ExportPaymentScheduleToPdfAsync");
+                throw;
+            }
+        }
+
+        private byte[] GeneratePaymentSchedulePdf(object data, DateTime month, int campusId, string paymentMode, string viewType)
+        {
+            var campusName = GetCampusName(campusId);
+            var title = $"{paymentMode.ToUpper()} PAYMENT SCHEDULE - {viewType.ToUpper()} VIEW";
+
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4.Landscape());
+                    page.Margin(2, Unit.Centimetre);
+                    page.DefaultTextStyle(x => x.FontSize(10));
+
+                    // Combined header - only call Header() once
+                    page.Header().AlignCenter().Column(headerCol =>
+                    {
+                        headerCol.Item().Text($"ISOLOG GROUP OF SCHOOLS").FontSize(14).Bold();
+                        headerCol.Item().Text(title).FontSize(12).Bold();
+                        headerCol.Item().Text($"{campusName} - {month:MMMM yyyy}").FontSize(10);
+                    });
+
+                    page.Content().PaddingTop(1, Unit.Centimetre).Table(table =>
+                    {
+                        if (data is List<BankScheduleSimpleViewModel> bankSimple)
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(1);
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(1.5f);
+                            });
+
+                            table.Header(header =>
+                            {
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Emp No.").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Employee Name").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Bank Name").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Account Number").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Net Pay (₦)").Bold().AlignRight();
+                            });
+
+                            decimal totalNet = 0;
+                            foreach (var item in bankSimple)
+                            {
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.BankName);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.AccountNumber);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.NetPay.ToString("N2")).AlignRight();
+                                totalNet += item.NetPay;
+                            }
+
+                            table.Cell().ColumnSpan(4).Border(0.5f).Padding(5).Text("TOTAL:").Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalNet.ToString("N2")).Bold().AlignRight();
+                        }
+                        else if (data is List<BankScheduleDetailedViewModel> bankDetailed)
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(1);
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(1.5f);
+                                columns.RelativeColumn(2);
+                                columns.RelativeColumn(1.5f);
+                                columns.RelativeColumn(1.5f);
+                                columns.RelativeColumn(1.5f);
+                            });
+
+                            table.Header(header =>
+                            {
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Emp No.").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Employee Name").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Bank Name").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Account Number").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Gross Pay (₦)").Bold().AlignRight();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Deductions (₦)").Bold().AlignRight();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Net Pay (₦)").Bold().AlignRight();
+                            });
+
+                            decimal totalGross = 0, totalDeductions = 0, totalNet = 0;
+                            foreach (var item in bankDetailed)
+                            {
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.BankName);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.AccountNumber);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.GrossPay.ToString("N2")).AlignRight();
+                                table.Cell().Border(0.5f).Padding(5).Text(item.Deductions.ToString("N2")).AlignRight();
+                                table.Cell().Border(0.5f).Padding(5).Text(item.NetPay.ToString("N2")).AlignRight();
+
+                                totalGross += item.GrossPay;
+                                totalDeductions += item.Deductions;
+                                totalNet += item.NetPay;
+                            }
+
+                            table.Cell().ColumnSpan(4).Border(0.5f).Padding(5).Text("TOTAL:").Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalGross.ToString("N2")).Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalDeductions.ToString("N2")).Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalNet.ToString("N2")).Bold().AlignRight();
+                        }
+                        else if (data is List<CashScheduleSimpleViewModel> cashSimple)
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(1);
+                                columns.RelativeColumn(3);
+                                columns.RelativeColumn(1.5f);
+                            });
+
+                            table.Header(header =>
+                            {
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Emp No.").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Employee Name").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Net Pay (₦)").Bold().AlignRight();
+                            });
+
+                            decimal totalNet = 0;
+                            foreach (var item in cashSimple)
+                            {
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.NetPay.ToString("N2")).AlignRight();
+                                totalNet += item.NetPay;
+                            }
+
+                            table.Cell().ColumnSpan(2).Border(0.5f).Padding(5).Text("TOTAL:").Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalNet.ToString("N2")).Bold().AlignRight();
+                        }
+                        else if (data is List<CashScheduleDetailedViewModel> cashDetailed)
+                        {
+                            table.ColumnsDefinition(columns =>
+                            {
+                                columns.RelativeColumn(1);
+                                columns.RelativeColumn(3);
+                                columns.RelativeColumn(1.5f);
+                                columns.RelativeColumn(1.5f);
+                                columns.RelativeColumn(1.5f);
+                            });
+
+                            table.Header(header =>
+                            {
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Emp No.").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Employee Name").Bold();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Gross Pay (₦)").Bold().AlignRight();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Deductions (₦)").Bold().AlignRight();
+                                header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Net Pay (₦)").Bold().AlignRight();
+                            });
+
+                            decimal totalGross = 0, totalDeductions = 0, totalNet = 0;
+                            foreach (var item in cashDetailed)
+                            {
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+                                table.Cell().Border(0.5f).Padding(5).Text(item.GrossPay.ToString("N2")).AlignRight();
+                                table.Cell().Border(0.5f).Padding(5).Text(item.Deductions.ToString("N2")).AlignRight();
+                                table.Cell().Border(0.5f).Padding(5).Text(item.NetPay.ToString("N2")).AlignRight();
+
+                                totalGross += item.GrossPay;
+                                totalDeductions += item.Deductions;
+                                totalNet += item.NetPay;
+                            }
+
+                            table.Cell().ColumnSpan(2).Border(0.5f).Padding(5).Text("TOTAL:").Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalGross.ToString("N2")).Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalDeductions.ToString("N2")).Bold().AlignRight();
+                            table.Cell().Border(0.5f).Padding(5).Text(totalNet.ToString("N2")).Bold().AlignRight();
+                        }
+                    });
+
+                    page.Footer().AlignCenter().Text(t =>
+                    {
+                        t.Span("Generated on: ").FontSize(8);
+                        t.Span(DateTime.Now.ToString("dd/MM/yyyy HH:mm")).FontSize(8);
+                        t.Span(" | Page ").FontSize(8);
+                        t.CurrentPageNumber().FontSize(8);
+                        t.Span(" of ").FontSize(8);
+                        t.TotalPages().FontSize(8);
+                    });
+                });
+            }).GeneratePdf();
+        }
+
+        public async Task<byte[]> ExportPaymentScheduleToExcelAsync(string paymentMode, string viewType, DateTime month, int campusId = 0)
+        {
+            try
+            {
+                using var workbook = new XLWorkbook();
+
+                if (paymentMode == "Bank" && viewType == "Simple")
+                {
+                    var data = await GetBankScheduleSimpleAsync(month, campusId);
+                    GeneratePaymentScheduleExcel(data, month, campusId, workbook, paymentMode, viewType);
+                }
+                else if (paymentMode == "Bank" && viewType == "Detailed")
+                {
+                    var data = await GetBankScheduleDetailedAsync(month, campusId);
+                    GeneratePaymentScheduleExcel(data, month, campusId, workbook, paymentMode, viewType);
+                }
+                else if (paymentMode == "Cash" && viewType == "Simple")
+                {
+                    var data = await GetCashScheduleSimpleAsync(month, campusId);
+                    GeneratePaymentScheduleExcel(data, month, campusId, workbook, paymentMode, viewType);
+                }
+                else if (paymentMode == "Cash" && viewType == "Detailed")
+                {
+                    var data = await GetCashScheduleDetailedAsync(month, campusId);
+                    GeneratePaymentScheduleExcel(data, month, campusId, workbook, paymentMode, viewType);
+                }
+
+                using var stream = new MemoryStream();
+                workbook.SaveAs(stream);
+                return stream.ToArray();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in ExportPaymentScheduleToExcelAsync");
+                throw;
+            }
+        }
+
+        private void GeneratePaymentScheduleExcel(object data, DateTime month, int campusId, XLWorkbook workbook, string paymentMode, string viewType)
+        {
+            var campusName = GetCampusName(campusId);
+            var sheetName = $"{paymentMode} {viewType}";
+            var worksheet = workbook.Worksheets.Add(sheetName);
+
+            int currentRow = 1;
+
+            // Title
+            worksheet.Cell(currentRow, 1).Value = "ISOLOG GROUP OF SCHOOLS";
+            worksheet.Range(currentRow, 1, currentRow, 5).Merge().Style
+                .Font.SetBold()
+                .Font.SetFontSize(14)
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+            currentRow++;
+
+            worksheet.Cell(currentRow, 1).Value = $"{paymentMode.ToUpper()} PAYMENT SCHEDULE - {viewType.ToUpper()} VIEW";
+            worksheet.Range(currentRow, 1, currentRow, 5).Merge().Style
+                .Font.SetBold()
+                .Font.SetFontSize(12)
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+            currentRow++;
+
+            worksheet.Cell(currentRow, 1).Value = $"{campusName} - {month:MMMM yyyy}";
+            worksheet.Range(currentRow, 1, currentRow, 5).Merge().Style
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+            currentRow += 2;
+
+            if (data is List<BankScheduleSimpleViewModel> bankSimple)
+            {
+                // Headers
+                worksheet.Cell(currentRow, 1).Value = "Emp No.";
+                worksheet.Cell(currentRow, 2).Value = "Employee Name";
+                worksheet.Cell(currentRow, 3).Value = "Bank Name";
+                worksheet.Cell(currentRow, 4).Value = "Account Number";
+                worksheet.Cell(currentRow, 5).Value = "Net Pay (₦)";
+                worksheet.Range(currentRow, 1, currentRow, 5).Style.Font.SetBold();
+                worksheet.Range(currentRow, 1, currentRow, 5).Style.Fill.SetBackgroundColor(XLColor.LightGray);
+                currentRow++;
+
+                // Data
+                decimal totalNet = 0;
+                foreach (var item in bankSimple)
+                {
+                    worksheet.Cell(currentRow, 1).Value = item.EmpNumber;
+                    worksheet.Cell(currentRow, 2).Value = item.EmployeeName;
+                    worksheet.Cell(currentRow, 3).Value = item.BankName;
+                    worksheet.Cell(currentRow, 4).Value = item.AccountNumber;
+                    worksheet.Cell(currentRow, 5).Value = item.NetPay;
+                    worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    totalNet += item.NetPay;
+                    currentRow++;
+                }
+
+                // Total
+                worksheet.Cell(currentRow, 4).Value = "TOTAL:";
+                worksheet.Cell(currentRow, 4).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 5).Value = totalNet;
+                worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 5).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            }
+            else if (data is List<BankScheduleDetailedViewModel> bankDetailed)
+            {
+                // Headers
+                worksheet.Cell(currentRow, 1).Value = "Emp No.";
+                worksheet.Cell(currentRow, 2).Value = "Employee Name";
+                worksheet.Cell(currentRow, 3).Value = "Bank Name";
+                worksheet.Cell(currentRow, 4).Value = "Account Number";
+                worksheet.Cell(currentRow, 5).Value = "Gross Pay (₦)";
+                worksheet.Cell(currentRow, 6).Value = "Deductions (₦)";
+                worksheet.Cell(currentRow, 7).Value = "Net Pay (₦)";
+                worksheet.Range(currentRow, 1, currentRow, 7).Style.Font.SetBold();
+                worksheet.Range(currentRow, 1, currentRow, 7).Style.Fill.SetBackgroundColor(XLColor.LightGray);
+                currentRow++;
+
+                // Data
+                decimal totalGross = 0, totalDeductions = 0, totalNet = 0;
+                foreach (var item in bankDetailed)
+                {
+                    worksheet.Cell(currentRow, 1).Value = item.EmpNumber;
+                    worksheet.Cell(currentRow, 2).Value = item.EmployeeName;
+                    worksheet.Cell(currentRow, 3).Value = item.BankName;
+                    worksheet.Cell(currentRow, 4).Value = item.AccountNumber;
+                    worksheet.Cell(currentRow, 5).Value = item.GrossPay;
+                    worksheet.Cell(currentRow, 6).Value = item.Deductions;
+                    worksheet.Cell(currentRow, 7).Value = item.NetPay;
+
+                    worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    worksheet.Cell(currentRow, 6).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    worksheet.Cell(currentRow, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                    totalGross += item.GrossPay;
+                    totalDeductions += item.Deductions;
+                    totalNet += item.NetPay;
+                    currentRow++;
+                }
+
+                // Total
+                worksheet.Cell(currentRow, 4).Value = "TOTAL:";
+                worksheet.Cell(currentRow, 4).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 5).Value = totalGross;
+                worksheet.Cell(currentRow, 6).Value = totalDeductions;
+                worksheet.Cell(currentRow, 7).Value = totalNet;
+
+                worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 6).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 7).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 5).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 6).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 7).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 6).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            }
+            else if (data is List<CashScheduleSimpleViewModel> cashSimple)
+            {
+                // Headers
+                worksheet.Cell(currentRow, 1).Value = "Emp No.";
+                worksheet.Cell(currentRow, 2).Value = "Employee Name";
+                worksheet.Cell(currentRow, 3).Value = "Net Pay (₦)";
+                worksheet.Range(currentRow, 1, currentRow, 3).Style.Font.SetBold();
+                worksheet.Range(currentRow, 1, currentRow, 3).Style.Fill.SetBackgroundColor(XLColor.LightGray);
+                currentRow++;
+
+                // Data
+                decimal totalNet = 0;
+                foreach (var item in cashSimple)
+                {
+                    worksheet.Cell(currentRow, 1).Value = item.EmpNumber;
+                    worksheet.Cell(currentRow, 2).Value = item.EmployeeName;
+                    worksheet.Cell(currentRow, 3).Value = item.NetPay;
+                    worksheet.Cell(currentRow, 3).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    totalNet += item.NetPay;
+                    currentRow++;
+                }
+
+                // Total
+                worksheet.Cell(currentRow, 2).Value = "TOTAL:";
+                worksheet.Cell(currentRow, 2).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 3).Value = totalNet;
+                worksheet.Cell(currentRow, 3).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 3).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            }
+            else if (data is List<CashScheduleDetailedViewModel> cashDetailed)
+            {
+                // Headers
+                worksheet.Cell(currentRow, 1).Value = "Emp No.";
+                worksheet.Cell(currentRow, 2).Value = "Employee Name";
+                worksheet.Cell(currentRow, 3).Value = "Gross Pay (₦)";
+                worksheet.Cell(currentRow, 4).Value = "Deductions (₦)";
+                worksheet.Cell(currentRow, 5).Value = "Net Pay (₦)";
+                worksheet.Range(currentRow, 1, currentRow, 5).Style.Font.SetBold();
+                worksheet.Range(currentRow, 1, currentRow, 5).Style.Fill.SetBackgroundColor(XLColor.LightGray);
+                currentRow++;
+
+                // Data
+                decimal totalGross = 0, totalDeductions = 0, totalNet = 0;
+                foreach (var item in cashDetailed)
+                {
+                    worksheet.Cell(currentRow, 1).Value = item.EmpNumber;
+                    worksheet.Cell(currentRow, 2).Value = item.EmployeeName;
+                    worksheet.Cell(currentRow, 3).Value = item.GrossPay;
+                    worksheet.Cell(currentRow, 4).Value = item.Deductions;
+                    worksheet.Cell(currentRow, 5).Value = item.NetPay;
+
+                    worksheet.Cell(currentRow, 3).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = "#,##0.00";
+                    worksheet.Cell(currentRow, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    worksheet.Cell(currentRow, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    worksheet.Cell(currentRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+                    totalGross += item.GrossPay;
+                    totalDeductions += item.Deductions;
+                    totalNet += item.NetPay;
+                    currentRow++;
+                }
+
+                // Total
+                worksheet.Cell(currentRow, 2).Value = "TOTAL:";
+                worksheet.Cell(currentRow, 2).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 3).Value = totalGross;
+                worksheet.Cell(currentRow, 4).Value = totalDeductions;
+                worksheet.Cell(currentRow, 5).Value = totalNet;
+
+                worksheet.Cell(currentRow, 3).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 4).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 5).Style.NumberFormat.Format = "#,##0.00";
+                worksheet.Cell(currentRow, 3).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 4).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 5).Style.Font.SetBold();
+                worksheet.Cell(currentRow, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                worksheet.Cell(currentRow, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            }
+
+            worksheet.Columns().AdjustToContents();
+        }
+
+        private string GetCampusName(int campusId)
+        {
+            if (campusId == 0) return "ALL CAMPUSES";
+
+            var campus = _Db.Campuses.FirstOrDefault(c => c.Id == campusId);
+            return campus?.Name?.ToUpper() ?? "SELECTED CAMPUS";
+        }
+
+
+
         public async Task<List<IncomeExpenditureAnalysisViewModel>> GetIncomeExpenditureAnalysisAsync(int campusId, DateTime start, DateTime end)
         {
             var query = await _Db.Financials
@@ -496,7 +1139,7 @@ namespace FinancialSystemApp.Services
                 Name = p.Employee.Name,
                 CampusName = p.Campus.Name,
                 Basic = p.BasicSalary,
-                Allowances = p.PtaBonus + p.ChristmasBonus + p.AdditionalPay,
+                
                 Gross = p.GrossPay,
                 Deductions = p.Deductions,
                 NetPay = p.NetPay
@@ -551,7 +1194,7 @@ namespace FinancialSystemApp.Services
                             table.Cell().Border(0.5f).Padding(5).Text(item.Name);
                             table.Cell().Border(0.5f).Padding(5).Text(item.CampusName);
                             table.Cell().Border(0.5f).Padding(5).Text(item.Basic.ToString("C")).AlignRight();
-                            table.Cell().Border(0.5f).Padding(5).Text(item.Allowances.ToString("C")).AlignRight();
+                            
                             table.Cell().Border(0.5f).Padding(5).Text(item.Gross.ToString("C")).AlignRight();
                             table.Cell().Border(0.5f).Padding(5).Text(item.Deductions.ToString("C")).AlignRight();
                             table.Cell().Border(0.5f).Padding(5).Text(item.NetPay.ToString("C")).AlignRight();
@@ -960,176 +1603,273 @@ namespace FinancialSystemApp.Services
 
 
         // Bank and Cash Schedules
-        public async Task<List<BankScheduleSimpleViewModel>> GetBankScheduleSimpleAsync(DateTime period, int campusId)
-        {
-            var query = _Db.Payrolls
-        .Include(p => p.Employee)
-        .Where(p =>
-            p.Month.Year == period.Year &&
-            p.Month.Month == period.Month &&
-            p.Employee.IsActive &&
-            p.Employee.ModeOfPay == "Bank");
+    //    public async Task<List<BankScheduleSimpleViewModel>> GetBankScheduleSimpleAsync(DateTime period, int campusId)
+    //    {
+    //        var query = _Db.Payrolls
+    //    .Include(p => p.Employee)
+    //    .Where(p =>
+    //        p.Month.Year == period.Year &&
+    //        p.Month.Month == period.Month &&
+    //        p.Employee.IsActive &&
+    //        p.Employee.ModeOfPay == "Bank");
 
-            if (campusId > 0)
-                query = query.Where(p => p.CampusId == campusId);
+    //        if (campusId > 0)
+    //            query = query.Where(p => p.CampusId == campusId);
 
-            return await query.Select(p => new BankScheduleSimpleViewModel
-            {
-                EmpNumber = p.Employee.EmpNumber,
-                EmployeeName = p.Employee.Name,
-                AccountNumber = p.Employee.AccountNumber,
-                BankName = p.Employee.BankName,
-                NetPay = p.NetPay,
-                Date = period
-            }).ToListAsync();
-        }
-
-
-
-
-        public async Task<List<BankScheduleDetailedViewModel>> GetBankScheduleDetailedAsync(DateTime period, int campusId)
-        {
-            var query = _Db.Payrolls
-       .Include(p => p.Employee)
-       .Where(p =>
-           p.Month.Year == period.Year &&
-           p.Month.Month == period.Month &&
-           p.Employee.IsActive &&
-           p.Employee.ModeOfPay == "Bank");
-
-            if (campusId > 0)
-                query = query.Where(p => p.CampusId == campusId);
-
-            return await query.Select(p => new BankScheduleDetailedViewModel
-            {
-                EmpNumber = p.Employee.EmpNumber,
-                EmployeeName = p.Employee.Name,
-                AccountNumber = p.Employee.AccountNumber,
-                BankName = p.Employee.BankName,
-                GrossPay = p.GrossPay,
-                Deductions = p.Deductions,
-                NetPay = p.NetPay,
-                Date = period
-            }).ToListAsync();
-        }
-
-
-        public async Task<List<CashScheduleSimpleViewModel>> GetCashScheduleSimpleAsync(DateTime period, int campusId)
-        {
-            var query = _Db.Payrolls
-       .Include(p => p.Employee)
-       .Where(p =>
-           p.Month.Year == period.Year &&
-           p.Month.Month == period.Month &&
-           p.Employee.IsActive &&
-           p.Employee.ModeOfPay == "Cash");
-
-            if (campusId > 0)
-                query = query.Where(p => p.CampusId == campusId);
-
-            return await query.Select(p => new CashScheduleSimpleViewModel
-            {
-                EmpNumber = p.Employee.EmpNumber,
-                EmployeeName = p.Employee.Name,
-                NetPay = p.NetPay,
-                Date = period
-            }).ToListAsync();
-        }
-
-
-
-        public async Task<List<CashScheduleDetailedViewModel>> GetCashScheduleDetailedAsync(DateTime period, int campusId)
-        {
-            var query = _Db.Payrolls
-       .Include(p => p.Employee)
-       .Where(p =>
-           p.Month.Year == period.Year &&
-           p.Month.Month == period.Month &&
-           p.Employee.IsActive &&
-           p.Employee.ModeOfPay == "Cash");
-
-            if (campusId > 0)
-                query = query.Where(p => p.CampusId == campusId);
-
-            return await query.Select(p => new CashScheduleDetailedViewModel
-            {
-                EmpNumber = p.Employee.EmpNumber,
-                EmployeeName = p.Employee.Name,
-                GrossPay = p.GrossPay,
-                Deductions = p.Deductions,
-                NetPay = p.NetPay,
-                Date = period
-            }).ToListAsync();
-        }
-
-
-        //Bank and Cash Schedule Export PDF & EXCEL
-
-        private string[] GetReportHeader(string campusName, string reportTitle, DateTime period)
-        {
-            return new[]
-                {
-            "ISOLOG GROUP OF SCHOOLS",
-            $"Campus: {campusName}",
-            reportTitle,
-            $"Month: {period:MMMM yyyy}"
-    };
-        }
-
-        public async Task<byte[]> GenerateBankSchedulePdfAsync(DateTime period, int campusId, bool isDetailed)
-        {
-            // You can still get campus name here if you want to log it, or pass it in another way.
-            var campusName = campusId == 0
-                ? "All Campuses"
-                : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
-
-            if (isDetailed)
-            {
-                var detailedData = await GetBankScheduleDetailedAsync(period, campusId);
-                return await _pdfExportService.ExportBankScheduleDetailedToPdf(detailedData, period); // ✅ Only 2 arguments
-            }
-            else
-            {
-                var simpleData = await GetBankScheduleSimpleAsync(period, campusId);
-                return await _pdfExportService.ExportBankScheduleSimpleToPdf(simpleData, period); // ✅ Only 2 arguments
-            }
-        }
+    //        return await query.Select(p => new BankScheduleSimpleViewModel
+    //        {
+    //            EmpNumber = p.Employee.EmpNumber,
+    //            EmployeeName = p.Employee.Name,
+    //            AccountNumber = p.Employee.AccountNumber,
+    //            BankName = p.Employee.BankName,
+    //            NetPay = p.NetPay,
+    //            Date = period
+    //        }).ToListAsync();
+    //    }
 
 
 
 
-        public async Task<byte[]> GenerateBankScheduleExcelAsync(DateTime period, int campusId, bool detailed)
-        {
-            return detailed
-                ? await _excelExportService.ExportBankScheduleDetailedToExcelAsync(await GetBankScheduleDetailedAsync(period, campusId), period)
-                : await _excelExportService.ExportBankScheduleSimpleToExcelAsync(await GetBankScheduleSimpleAsync(period, campusId), period);
-        }
+    //    public async Task<List<BankScheduleDetailedViewModel>> GetBankScheduleDetailedAsync(DateTime period, int campusId)
+    //    {
+    //        var query = _Db.Payrolls
+    //   .Include(p => p.Employee)
+    //   .Where(p =>
+    //       p.Month.Year == period.Year &&
+    //       p.Month.Month == period.Month &&
+    //       p.Employee.IsActive &&
+    //       p.Employee.ModeOfPay == "Bank");
 
-        public async Task<byte[]> GenerateCashSchedulePdfAsync(DateTime period, int campusId, bool isDetailed)
-        {
-            // You can still get campus name here if you want to log it, or pass it in another way.
-            var campusName = campusId == 0
-                ? "All Campuses"
-                : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
+    //        if (campusId > 0)
+    //            query = query.Where(p => p.CampusId == campusId);
 
-            if (isDetailed)
-            {
-                var detailedData = await GetCashScheduleDetailedAsync(period, campusId);
-                return await _pdfExportService.ExportCashScheduleDetailedToPdf(detailedData, period); // ✅ Only 2 arguments
-            }
-            else
-            {
-                var simpleData = await GetCashScheduleSimpleAsync(period, campusId);
-                return await _pdfExportService.ExportCashScheduleSimpleToPdf(simpleData, period); // ✅ Only 2 arguments
-            }
-        }
+    //        return await query.Select(p => new BankScheduleDetailedViewModel
+    //        {
+    //            EmpNumber = p.Employee.EmpNumber,
+    //            EmployeeName = p.Employee.Name,
+    //            AccountNumber = p.Employee.AccountNumber,
+    //            BankName = p.Employee.BankName,
+    //            GrossPay = p.GrossPay,
+    //            Deductions = p.Deductions,
+    //            NetPay = p.NetPay,
+    //            Date = period
+    //        }).ToListAsync();
+    //    }
 
-        public async Task<byte[]> GenerateCashScheduleExcelAsync(DateTime period, int campusId, bool detailed)
-        {
-            return detailed
-                ? await _excelExportService.ExportCashScheduleDetailedToExcelAsync(await GetCashScheduleDetailedAsync(period, campusId), period)
-                : await _excelExportService.ExportCashScheduleSimpleToExcelAsync(await GetCashScheduleSimpleAsync(period, campusId), period);
-        }
+
+    //    public async Task<List<CashScheduleSimpleViewModel>> GetCashScheduleSimpleAsync(DateTime period, int campusId)
+    //    {
+    //        var query = _Db.Payrolls
+    //   .Include(p => p.Employee)
+    //   .Where(p =>
+    //       p.Month.Year == period.Year &&
+    //       p.Month.Month == period.Month &&
+    //       p.Employee.IsActive &&
+    //       p.Employee.ModeOfPay == "Cash");
+
+    //        if (campusId > 0)
+    //            query = query.Where(p => p.CampusId == campusId);
+
+    //        return await query.Select(p => new CashScheduleSimpleViewModel
+    //        {
+    //            EmpNumber = p.Employee.EmpNumber,
+    //            EmployeeName = p.Employee.Name,
+    //            NetPay = p.NetPay,
+    //            Date = period
+    //        }).ToListAsync();
+    //    }
+
+
+
+    //    public async Task<List<CashScheduleDetailedViewModel>> GetCashScheduleDetailedAsync(DateTime period, int campusId)
+    //    {
+    //        var query = _Db.Payrolls
+    //   .Include(p => p.Employee)
+    //   .Where(p =>
+    //       p.Month.Year == period.Year &&
+    //       p.Month.Month == period.Month &&
+    //       p.Employee.IsActive &&
+    //       p.Employee.ModeOfPay == "Cash");
+
+    //        if (campusId > 0)
+    //            query = query.Where(p => p.CampusId == campusId);
+
+    //        return await query.Select(p => new CashScheduleDetailedViewModel
+    //        {
+    //            EmpNumber = p.Employee.EmpNumber,
+    //            EmployeeName = p.Employee.Name,
+    //            GrossPay = p.GrossPay,
+    //            Deductions = p.Deductions,
+    //            NetPay = p.NetPay,
+    //            Date = period
+    //        }).ToListAsync();
+    //    }
+
+
+    //    //Bank and Cash Schedule Export PDF & EXCEL
+
+    //    private string[] GetReportHeader(string campusName, string reportTitle, DateTime period)
+    //    {
+    //        return new[]
+    //            {
+    //        "ISOLOG GROUP OF SCHOOLS",
+    //        $"Campus: {campusName}",
+    //        reportTitle,
+    //        $"Month: {period:MMMM yyyy}"
+    //};
+    //    }
+
+    //    public async Task<byte[]> GenerateBankSchedulePdfAsync(DateTime period, int campusId, bool isDetailed)
+    //    {
+    //        // You can still get campus name here if you want to log it, or pass it in another way.
+    //        var campusName = campusId == 0
+    //            ? "All Campuses"
+    //            : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
+
+    //        if (isDetailed)
+    //        {
+    //            var detailedData = await GetBankScheduleDetailedAsync(period, campusId);
+    //            return await _pdfExportService.ExportBankScheduleDetailedToPdf(detailedData, period); // ✅ Only 2 arguments
+    //        }
+    //        else
+    //        {
+    //            var simpleData = await GetBankScheduleSimpleAsync(period, campusId);
+    //            return await _pdfExportService.ExportBankScheduleSimpleToPdf(simpleData, period); // ✅ Only 2 arguments
+    //        }
+    //    }
+
+    //    // Add this to your PdfExportService.cs
+    //    // Add this to your PdfExportService.cs
+    //    public byte[] ExportBankScheduleDetailedToPdfSimple(List<BankScheduleDetailedViewModel> data, DateTime period, string campusName)
+    //    {
+    //        QuestPDF.Settings.License = LicenseType.Community;
+
+    //        return Document.Create(container =>
+    //        {
+    //            container.Page(page =>
+    //            {
+    //                page.Size(PageSizes.A4.Landscape());
+    //                page.Margin(0.5f, Unit.Centimetre);
+
+    //                // Header
+    //                page.Header().AlignCenter().Text(text =>
+    //                {
+    //                    text.Span("ISOLOG GROUP OF SCHOOLS").FontSize(12).Bold();
+    //                    text.Span(Environment.NewLine);
+    //                    text.Span($"{campusName} Campus - Bank Payment Schedule (Detailed)").FontSize(10).Bold();
+    //                    text.Span(Environment.NewLine);
+    //                    text.Span($"Period: {period:MMMM yyyy}").FontSize(9);
+    //                });
+
+    //                // Content
+    //                page.Content().PaddingTop(10).Table(table =>
+    //                {
+    //                    // Define columns
+    //                    table.ColumnsDefinition(columns =>
+    //                    {
+    //                        columns.ConstantColumn(30);  // S/N
+    //                        columns.ConstantColumn(50);  // Emp No
+    //                        columns.RelativeColumn(2);   // Name
+    //                        columns.RelativeColumn(1);   // Bank Name
+    //                        columns.ConstantColumn(70);  // Acct #
+    //                        columns.ConstantColumn(60);  // Gross
+    //                        columns.ConstantColumn(60);  // Deductions
+    //                        columns.ConstantColumn(60);  // Net Pay
+    //                        columns.ConstantColumn(50);  // Date
+    //                    });
+
+    //                    // Header row
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("#").Bold().AlignCenter();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Emp No").Bold().AlignCenter();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Employee Name").Bold();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Bank Name").Bold();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Acct #").Bold();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Gross (₦)").Bold().AlignRight();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Deductions (₦)").Bold().AlignRight();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Net Pay (₦)").Bold().AlignRight();
+    //                    table.Cell().Background(Colors.Grey.Lighten2).Padding(3).Text("Date").Bold().AlignCenter();
+
+    //                    // Data rows
+    //                    int sn = 1;
+    //                    decimal totalGross = 0, totalDeductions = 0, totalNet = 0;
+
+    //                    foreach (var item in data)
+    //                    {
+    //                        table.Cell().Border(0.3f).Padding(2).Text(sn.ToString()).AlignCenter();
+    //                        table.Cell().Border(0.3f).Padding(2).Text(item.EmpNumber).AlignCenter();
+    //                        table.Cell().Border(0.3f).Padding(2).Text(item.EmployeeName);
+    //                        table.Cell().Border(0.3f).Padding(2).Text(item.BankName);
+    //                        table.Cell().Border(0.3f).Padding(2).Text(item.AccountNumber);
+    //                        table.Cell().Border(0.3f).Padding(2).Text(item.GrossPay.ToString("N0")).AlignRight();
+    //                        table.Cell().Border(0.3f).Padding(2).Text(item.Deductions.ToString("N0")).AlignRight();
+    //                        table.Cell().Border(0.3f).Padding(2).Text(item.NetPay.ToString("N0")).AlignRight();
+    //                        table.Cell().Border(0.3f).Padding(2).Text(period.ToString("MMM yyyy")).AlignCenter();
+
+    //                        totalGross += item.GrossPay;
+    //                        totalDeductions += item.Deductions;
+    //                        totalNet += item.NetPay;
+    //                        sn++;
+    //                    }
+
+    //                    // Footer - TOTAL row
+    //                    // Add empty cells for first 5 columns
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text("TOTAL").Bold();
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text("");
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text("");
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text("");
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text("");
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text(totalGross.ToString("N0")).AlignRight().Bold();
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text(totalDeductions.ToString("N0")).AlignRight().Bold();
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text(totalNet.ToString("N0")).AlignRight().Bold();
+    //                    table.Cell().BorderTop(0.5f).Padding(3).Text("");
+    //                });
+
+    //                // Footer
+    //                page.Footer().AlignCenter().Text(text =>
+    //                {
+    //                    text.Span("Page ").FontSize(8);
+    //                    text.CurrentPageNumber().FontSize(8);
+    //                    text.Span(" of ").FontSize(8);
+    //                    text.TotalPages().FontSize(8);
+    //                    text.Span("    Generated: ").FontSize(8);
+    //                    text.Span(DateTime.Now.ToString("dd/MM/yyyy HH:mm")).FontSize(8);
+    //                });
+    //            });
+    //        }).GeneratePdf();
+    //    }
+
+    //    public async Task<byte[]> GenerateBankScheduleExcelAsync(DateTime period, int campusId, bool detailed)
+    //    {
+    //        return detailed
+    //            ? await _excelExportService.ExportBankScheduleDetailedToExcelAsync(await GetBankScheduleDetailedAsync(period, campusId), period)
+    //            : await _excelExportService.ExportBankScheduleSimpleToExcelAsync(await GetBankScheduleSimpleAsync(period, campusId), period);
+    //    }
+
+    //    public async Task<byte[]> GenerateCashSchedulePdfAsync(DateTime period, int campusId, bool isDetailed)
+    //    {
+    //        // You can still get campus name here if you want to log it, or pass it in another way.
+    //        var campusName = campusId == 0
+    //            ? "All Campuses"
+    //            : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
+
+    //        if (isDetailed)
+    //        {
+    //            var detailedData = await GetCashScheduleDetailedAsync(period, campusId);
+    //            return await _pdfExportService.ExportCashScheduleDetailedToPdf(detailedData, period); // ✅ Only 2 arguments
+    //        }
+    //        else
+    //        {
+    //            var simpleData = await GetCashScheduleSimpleAsync(period, campusId);
+    //            return await _pdfExportService.ExportCashScheduleSimpleToPdf(simpleData, period); // ✅ Only 2 arguments
+    //        }
+    //    }
+
+    //    public async Task<byte[]> GenerateCashScheduleExcelAsync(DateTime period, int campusId, bool detailed)
+    //    {
+    //        return detailed
+    //            ? await _excelExportService.ExportCashScheduleDetailedToExcelAsync(await GetCashScheduleDetailedAsync(period, campusId), period)
+    //            : await _excelExportService.ExportCashScheduleSimpleToExcelAsync(await GetCashScheduleSimpleAsync(period, campusId), period);
+    //    }
 
 
 
@@ -1235,9 +1975,9 @@ namespace FinancialSystemApp.Services
                 {
                     CampusName = g.Key,
                     TotalBasicSalary = g.Sum(x => x.BasicSalary),
-                    TotalAllowances = g.Sum(x => x.PtaBonus + x.ChristmasBonus + x.AdditionalPay),
+                    
                     TotalDeductions = g.Sum(x => x.Tax + x.LoanPayment + x.Cooperative + x.SchoolFee + x.SocialWelfare + x.OtherCharges),
-                    TotalNetPay = g.Sum(x => x.NetPay)
+                    NetPay = g.Sum(x => x.NetPay)
                 }).ToList();
         }
 
@@ -1335,9 +2075,9 @@ namespace FinancialSystemApp.Services
                 {
                     CampusName = g.Key,
                     TotalBasicSalary = g.Sum(x => x.BasicSalary),
-                    TotalAllowances = g.Sum(x => x.PtaBonus + x.ChristmasBonus + x.AdditionalPay),
+                    
                     TotalDeductions = g.Sum(x => x.Deductions),
-                    TotalNetPay = g.Sum(x => x.NetPay)
+                    NetPay = g.Sum(x => x.NetPay)
                 }).ToListAsync();
         }
 
@@ -1525,15 +2265,15 @@ namespace FinancialSystemApp.Services
             return Task.FromResult(Array.Empty<byte>());
         }
 
-        public async Task<byte[]> ExportBankScheduleExcelAsync(DateTime period, int campusId, bool detailed)
-        {
-            return await GenerateBankScheduleExcelAsync(period, campusId, detailed);
-        }
+        //public async Task<byte[]> ExportBankScheduleExcelAsync(DateTime period, int campusId, bool detailed)
+        //{
+        //    return await GenerateBankScheduleExcelAsync(period, campusId, detailed);
+        //}
 
-        public async Task<byte[]> ExportCashScheduleExcelAsync(DateTime period, int campusId, bool detailed)
-        {
-            return await GenerateCashScheduleExcelAsync(period, campusId, detailed);
-        }
+        //public async Task<byte[]> ExportCashScheduleExcelAsync(DateTime period, int campusId, bool detailed)
+        //{
+        //    return await GenerateCashScheduleExcelAsync(period, campusId, detailed);
+        //}
 
         public Task<List<TaxDeductionViewModel>> GetTaxDeductionsAsync()
         {
@@ -1772,317 +2512,317 @@ namespace FinancialSystemApp.Services
             wb.SaveAs(stream);
             return Task.FromResult(stream.ToArray());
         }
-        public async Task<byte[]> ExportPaymentScheduleToPdfAsync(string mode, string viewType, DateTime period, int campusId)
-        {
-            var campusName = campusId == 0 ? "All Campuses"
-                : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
+        //public async Task<byte[]> ExportPaymentScheduleToPdfAsync(string mode, string viewType, DateTime period, int campusId)
+        //{
+        //    var campusName = campusId == 0 ? "All Campuses"
+        //        : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
 
-            string title = $"ISOLOG GROUP OF SCHOOLS\n{campusName}\n{mode} Schedule ({viewType})\nPeriod: {period:MMMM yyyy}";
+        //    string title = $"ISOLOG GROUP OF SCHOOLS\n{campusName}\n{mode} Schedule ({viewType})\nPeriod: {period:MMMM yyyy}";
 
-            var isBank = mode.Equals("Bank", StringComparison.OrdinalIgnoreCase);
-            var isSimple = viewType.Equals("Simple", StringComparison.OrdinalIgnoreCase);
+        //    var isBank = mode.Equals("Bank", StringComparison.OrdinalIgnoreCase);
+        //    var isSimple = viewType.Equals("Simple", StringComparison.OrdinalIgnoreCase);
 
-            var data = isBank
-                ? isSimple
-                    ? await GetBankScheduleSimpleAsync(period, campusId)
-                    : (object)await GetBankScheduleDetailedAsync(period, campusId)
-                : isSimple
-                    ? await GetCashScheduleSimpleAsync(period, campusId)
-                    : (object)await GetCashScheduleDetailedAsync(period, campusId);
+        //    var data = isBank
+        //        ? isSimple
+        //            ? await GetBankScheduleSimpleAsync(period, campusId)
+        //            : (object)await GetBankScheduleDetailedAsync(period, campusId)
+        //        : isSimple
+        //            ? await GetCashScheduleSimpleAsync(period, campusId)
+        //            : (object)await GetCashScheduleDetailedAsync(period, campusId);
 
-            var doc = Document.Create(container =>
-            {
-                container.Page(page =>
-                {
-                    page.Size(PageSizes.A4);
-                    page.Margin(2, Unit.Centimetre);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+        //    var doc = Document.Create(container =>
+        //    {
+        //        container.Page(page =>
+        //        {
+        //            page.Size(PageSizes.A4);
+        //            page.Margin(2, Unit.Centimetre);
+        //            page.DefaultTextStyle(x => x.FontSize(11));
 
-                    // Header
-                    page.Header().Text(title)
-                        .FontSize(14)
-                        .Bold()
-                        .AlignCenter();
+        //            // Header
+        //            page.Header().Text(title)
+        //                .FontSize(14)
+        //                .Bold()
+        //                .AlignCenter();
 
-                    page.Content().PaddingTop(10).Table(table =>
-                    {
-                        // Column definitions
-                        if (isBank && isSimple)
-                        {
-                            var list = (List<BankScheduleSimpleViewModel>)data;
+        //            page.Content().PaddingTop(10).Table(table =>
+        //            {
+        //                // Column definitions
+        //                if (isBank && isSimple)
+        //                {
+        //                    var list = (List<BankScheduleSimpleViewModel>)data;
 
-                            table.ColumnsDefinition(cols =>
-                            {
-                                cols.ConstantColumn(70);  // Emp No
-                                cols.RelativeColumn();    // Name
-                                cols.ConstantColumn(100); // Acct #
-                                cols.ConstantColumn(90);  // Bank
-                                cols.ConstantColumn(90);  // Net Pay
-                                cols.ConstantColumn(80);  // Date
-                            });
+        //                    table.ColumnsDefinition(cols =>
+        //                    {
+        //                        cols.ConstantColumn(70);  // Emp No
+        //                        cols.RelativeColumn();    // Name
+        //                        cols.ConstantColumn(100); // Acct #
+        //                        cols.ConstantColumn(90);  // Bank
+        //                        cols.ConstantColumn(90);  // Net Pay
+        //                        cols.ConstantColumn(80);  // Date
+        //                    });
 
-                            // Header Row
-                            table.Header(header =>
-                            {
-                                string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Net Pay", "Date" };
-                                foreach (var h in headers)
-                                    header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
-                            });
+        //                    // Header Row
+        //                    table.Header(header =>
+        //                    {
+        //                        string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Net Pay", "Date" };
+        //                        foreach (var h in headers)
+        //                            header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
+        //                    });
 
-                            foreach (var item in list)
-                            {
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.AccountNumber);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.BankName);
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
-                            }
-                        }
-                        else if (isBank && !isSimple)
-                        {
-                            var list = (List<BankScheduleDetailedViewModel>)data;
+        //                    foreach (var item in list)
+        //                    {
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.AccountNumber);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.BankName);
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
+        //                    }
+        //                }
+        //                else if (isBank && !isSimple)
+        //                {
+        //                    var list = (List<BankScheduleDetailedViewModel>)data;
 
-                            table.ColumnsDefinition(cols =>
-                            {
-                                cols.ConstantColumn(70);  // Emp No
-                                cols.RelativeColumn();    // Name
-                                cols.ConstantColumn(100); // Acct #
-                                cols.ConstantColumn(90);  // Bank
-                                cols.ConstantColumn(80);  // Gross
-                                cols.ConstantColumn(80);  // Deductions
-                                cols.ConstantColumn(90);  // Net Pay
-                                cols.ConstantColumn(80);  // Date
-                            });
+        //                    table.ColumnsDefinition(cols =>
+        //                    {
+        //                        cols.ConstantColumn(70);  // Emp No
+        //                        cols.RelativeColumn();    // Name
+        //                        cols.ConstantColumn(100); // Acct #
+        //                        cols.ConstantColumn(90);  // Bank
+        //                        cols.ConstantColumn(80);  // Gross
+        //                        cols.ConstantColumn(80);  // Deductions
+        //                        cols.ConstantColumn(90);  // Net Pay
+        //                        cols.ConstantColumn(80);  // Date
+        //                    });
 
-                            table.Header(header =>
-                            {
-                                string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Gross", "Deductions", "Net Pay", "Date" };
-                                foreach (var h in headers)
-                                    header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
-                            });
+        //                    table.Header(header =>
+        //                    {
+        //                        string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Gross", "Deductions", "Net Pay", "Date" };
+        //                        foreach (var h in headers)
+        //                            header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
+        //                    });
 
-                            foreach (var item in list)
-                            {
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.AccountNumber);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.BankName);
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.GrossPay.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Deductions.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
-                            }
-                        }
-                        else if (!isBank && isSimple)
-                        {
-                            var list = (List<CashScheduleSimpleViewModel>)data;
+        //                    foreach (var item in list)
+        //                    {
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.AccountNumber);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.BankName);
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.GrossPay.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Deductions.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
+        //                    }
+        //                }
+        //                else if (!isBank && isSimple)
+        //                {
+        //                    var list = (List<CashScheduleSimpleViewModel>)data;
 
-                            table.ColumnsDefinition(cols =>
-                            {
-                                cols.ConstantColumn(70);  // Emp No
-                                cols.RelativeColumn();    // Name
-                                cols.ConstantColumn(90);  // Net Pay
-                                cols.ConstantColumn(80);  // Date
-                            });
+        //                    table.ColumnsDefinition(cols =>
+        //                    {
+        //                        cols.ConstantColumn(70);  // Emp No
+        //                        cols.RelativeColumn();    // Name
+        //                        cols.ConstantColumn(90);  // Net Pay
+        //                        cols.ConstantColumn(80);  // Date
+        //                    });
 
-                            table.Header(header =>
-                            {
-                                string[] headers = { "Emp No", "Name", "Net Pay", "Date" };
-                                foreach (var h in headers)
-                                    header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
-                            });
+        //                    table.Header(header =>
+        //                    {
+        //                        string[] headers = { "Emp No", "Name", "Net Pay", "Date" };
+        //                        foreach (var h in headers)
+        //                            header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
+        //                    });
 
-                            foreach (var item in list)
-                            {
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
-                            }
-                        }
-                        else
-                        {
-                            var list = (List<CashScheduleDetailedViewModel>)data;
+        //                    foreach (var item in list)
+        //                    {
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
+        //                    }
+        //                }
+        //                else
+        //                {
+        //                    var list = (List<CashScheduleDetailedViewModel>)data;
 
-                            table.ColumnsDefinition(cols =>
-                            {
-                                cols.ConstantColumn(70);  // Emp No
-                                cols.RelativeColumn();    // Name
-                                cols.ConstantColumn(80);  // Gross
-                                cols.ConstantColumn(80);  // Deductions
-                                cols.ConstantColumn(90);  // Net Pay
-                                cols.ConstantColumn(80);  // Date
-                            });
+        //                    table.ColumnsDefinition(cols =>
+        //                    {
+        //                        cols.ConstantColumn(70);  // Emp No
+        //                        cols.RelativeColumn();    // Name
+        //                        cols.ConstantColumn(80);  // Gross
+        //                        cols.ConstantColumn(80);  // Deductions
+        //                        cols.ConstantColumn(90);  // Net Pay
+        //                        cols.ConstantColumn(80);  // Date
+        //                    });
 
-                            table.Header(header =>
-                            {
-                                string[] headers = { "Emp No", "Name", "Gross", "Deductions", "Net Pay", "Date" };
-                                foreach (var h in headers)
-                                    header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
-                            });
+        //                    table.Header(header =>
+        //                    {
+        //                        string[] headers = { "Emp No", "Name", "Gross", "Deductions", "Net Pay", "Date" };
+        //                        foreach (var h in headers)
+        //                            header.Cell().Background(Colors.Grey.Lighten3).Border(0.5f).Padding(5).Text(h).Bold();
+        //                    });
 
-                            foreach (var item in list)
-                            {
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
-                                table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.GrossPay.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Deductions.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
-                                table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
-                            }
-                        }
-                    });
+        //                    foreach (var item in list)
+        //                    {
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmpNumber);
+        //                        table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.GrossPay.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Deductions.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.NetPay.ToString("N2"));
+        //                        table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.Date.ToString("MMM yyyy"));
+        //                    }
+        //                }
+        //            });
 
-                    page.Footer().AlignCenter().Text(t =>
-                    {
-                        t.Span("Page ");
-                        t.CurrentPageNumber();
-                        t.Span(" of ");
-                        t.TotalPages();
-                    });
-                });
-            });
+        //            page.Footer().AlignCenter().Text(t =>
+        //            {
+        //                t.Span("Page ");
+        //                t.CurrentPageNumber();
+        //                t.Span(" of ");
+        //                t.TotalPages();
+        //            });
+        //        });
+        //    });
 
-            using var ms = new MemoryStream();
-            doc.GeneratePdf(ms);
-            return ms.ToArray();
-        }
+        //    using var ms = new MemoryStream();
+        //    doc.GeneratePdf(ms);
+        //    return ms.ToArray();
+        //}
 
-        public async Task<byte[]> ExportPaymentScheduleToExcelAsync(string mode, string viewType, DateTime period, int campusId)
-        {
-            var campusName = campusId == 0
-                ? "All Campuses"
-                : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
+        //public async Task<byte[]> ExportPaymentScheduleToExcelAsync(string mode, string viewType, DateTime period, int campusId)
+        //{
+        //    var campusName = campusId == 0
+        //        ? "All Campuses"
+        //        : (await _Db.Campuses.FirstOrDefaultAsync(c => c.Id == campusId))?.Name ?? "Unknown";
 
-            var title = $"ISOLOG GROUP OF SCHOOLS - {campusName}\n{mode} Schedule ({viewType})\nPeriod: {period:MMMM yyyy}";
+        //    var title = $"ISOLOG GROUP OF SCHOOLS - {campusName}\n{mode} Schedule ({viewType})\nPeriod: {period:MMMM yyyy}";
 
-            var isBank = mode.Equals("Bank", StringComparison.OrdinalIgnoreCase);
-            var isSimple = viewType.Equals("Simple", StringComparison.OrdinalIgnoreCase);
+        //    var isBank = mode.Equals("Bank", StringComparison.OrdinalIgnoreCase);
+        //    var isSimple = viewType.Equals("Simple", StringComparison.OrdinalIgnoreCase);
 
-            using var workbook = new XLWorkbook();
-            var sheet = workbook.Worksheets.Add("PaymentSchedule");
+        //    using var workbook = new XLWorkbook();
+        //    var sheet = workbook.Worksheets.Add("PaymentSchedule");
 
-            // Add title
-            sheet.Cell(1, 1).Value = title;
-            sheet.Range(1, 1, 3, 8).Merge().Style
-                .Font.SetBold().Font.SetFontSize(14)
-                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
-            int row = 5;
+        //    // Add title
+        //    sheet.Cell(1, 1).Value = title;
+        //    sheet.Range(1, 1, 3, 8).Merge().Style
+        //        .Font.SetBold().Font.SetFontSize(14)
+        //        .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+        //    int row = 5;
 
-            if (isBank)
-            {
-                if (isSimple)
-                {
-                    var data = await GetBankScheduleSimpleAsync(period, campusId);
+        //    if (isBank)
+        //    {
+        //        if (isSimple)
+        //        {
+        //            var data = await GetBankScheduleSimpleAsync(period, campusId);
 
-                    string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Net Pay", "Date" };
-                    for (int i = 0; i < headers.Length; i++)
-                        sheet.Cell(row, i + 1).Value = headers[i];
+        //            string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Net Pay", "Date" };
+        //            for (int i = 0; i < headers.Length; i++)
+        //                sheet.Cell(row, i + 1).Value = headers[i];
 
-                    sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
-                    row++;
+        //            sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
+        //            row++;
 
-                    foreach (var item in data)
-                    {
-                        sheet.Cell(row, 1).Value = item.EmpNumber;
-                        sheet.Cell(row, 2).Value = item.EmployeeName;
-                        sheet.Cell(row, 3).Value = item.AccountNumber;
-                        sheet.Cell(row, 4).Value = item.BankName;
-                        sheet.Cell(row, 5).Value = item.NetPay;
-                        sheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
-                        sheet.Cell(row, 6).Value = item.Date.ToString("MMM yyyy");
-                        row++;
-                    }
-                }
-                else
-                {
-                    var data = await GetBankScheduleDetailedAsync(period, campusId);
+        //            foreach (var item in data)
+        //            {
+        //                sheet.Cell(row, 1).Value = item.EmpNumber;
+        //                sheet.Cell(row, 2).Value = item.EmployeeName;
+        //                sheet.Cell(row, 3).Value = item.AccountNumber;
+        //                sheet.Cell(row, 4).Value = item.BankName;
+        //                sheet.Cell(row, 5).Value = item.NetPay;
+        //                sheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 6).Value = item.Date.ToString("MMM yyyy");
+        //                row++;
+        //            }
+        //        }
+        //        else
+        //        {
+        //            var data = await GetBankScheduleDetailedAsync(period, campusId);
 
-                    string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Gross", "Deductions", "Net Pay", "Date" };
-                    for (int i = 0; i < headers.Length; i++)
-                        sheet.Cell(row, i + 1).Value = headers[i];
+        //            string[] headers = { "Emp No", "Name", "Acct #", "Bank", "Gross", "Deductions", "Net Pay", "Date" };
+        //            for (int i = 0; i < headers.Length; i++)
+        //                sheet.Cell(row, i + 1).Value = headers[i];
 
-                    sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
-                    row++;
+        //            sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
+        //            row++;
 
-                    foreach (var item in data)
-                    {
-                        sheet.Cell(row, 1).Value = item.EmpNumber;
-                        sheet.Cell(row, 2).Value = item.EmployeeName;
-                        sheet.Cell(row, 3).Value = item.AccountNumber;
-                        sheet.Cell(row, 4).Value = item.BankName;
-                        sheet.Cell(row, 5).Value = item.GrossPay;
-                        sheet.Cell(row, 6).Value = item.Deductions;
-                        sheet.Cell(row, 7).Value = item.NetPay;
+        //            foreach (var item in data)
+        //            {
+        //                sheet.Cell(row, 1).Value = item.EmpNumber;
+        //                sheet.Cell(row, 2).Value = item.EmployeeName;
+        //                sheet.Cell(row, 3).Value = item.AccountNumber;
+        //                sheet.Cell(row, 4).Value = item.BankName;
+        //                sheet.Cell(row, 5).Value = item.GrossPay;
+        //                sheet.Cell(row, 6).Value = item.Deductions;
+        //                sheet.Cell(row, 7).Value = item.NetPay;
 
-                        sheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
-                        sheet.Cell(row, 6).Style.NumberFormat.Format = "#,##0.00";
-                        sheet.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 6).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 7).Style.NumberFormat.Format = "#,##0.00";
 
-                        sheet.Cell(row, 8).Value = item.Date.ToString("MMM yyyy");
-                        row++;
-                    }
-                }
-            }
-            else
-            {
-                if (isSimple)
-                {
-                    var data = await GetCashScheduleSimpleAsync(period, campusId);
+        //                sheet.Cell(row, 8).Value = item.Date.ToString("MMM yyyy");
+        //                row++;
+        //            }
+        //        }
+        //    }
+        //    else
+        //    {
+        //        if (isSimple)
+        //        {
+        //            var data = await GetCashScheduleSimpleAsync(period, campusId);
 
-                    string[] headers = { "Emp No", "Name", "Net Pay", "Date" };
-                    for (int i = 0; i < headers.Length; i++)
-                        sheet.Cell(row, i + 1).Value = headers[i];
+        //            string[] headers = { "Emp No", "Name", "Net Pay", "Date" };
+        //            for (int i = 0; i < headers.Length; i++)
+        //                sheet.Cell(row, i + 1).Value = headers[i];
 
-                    sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
-                    row++;
+        //            sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
+        //            row++;
 
-                    foreach (var item in data)
-                    {
-                        sheet.Cell(row, 1).Value = item.EmpNumber;
-                        sheet.Cell(row, 2).Value = item.EmployeeName;
-                        sheet.Cell(row, 3).Value = item.NetPay;
-                        sheet.Cell(row, 3).Style.NumberFormat.Format = "#,##0.00";
-                        sheet.Cell(row, 4).Value = item.Date.ToString("MMM yyyy");
-                        row++;
-                    }
-                }
-                else
-                {
-                    var data = await GetCashScheduleDetailedAsync(period, campusId);
+        //            foreach (var item in data)
+        //            {
+        //                sheet.Cell(row, 1).Value = item.EmpNumber;
+        //                sheet.Cell(row, 2).Value = item.EmployeeName;
+        //                sheet.Cell(row, 3).Value = item.NetPay;
+        //                sheet.Cell(row, 3).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 4).Value = item.Date.ToString("MMM yyyy");
+        //                row++;
+        //            }
+        //        }
+        //        else
+        //        {
+        //            var data = await GetCashScheduleDetailedAsync(period, campusId);
 
-                    string[] headers = { "Emp No", "Name", "Gross", "Deductions", "Net Pay", "Date" };
-                    for (int i = 0; i < headers.Length; i++)
-                        sheet.Cell(row, i + 1).Value = headers[i];
+        //            string[] headers = { "Emp No", "Name", "Gross", "Deductions", "Net Pay", "Date" };
+        //            for (int i = 0; i < headers.Length; i++)
+        //                sheet.Cell(row, i + 1).Value = headers[i];
 
-                    sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
-                    row++;
+        //            sheet.Range(row, 1, row, headers.Length).Style.Font.SetBold();
+        //            row++;
 
-                    foreach (var item in data)
-                    {
-                        sheet.Cell(row, 1).Value = item.EmpNumber;
-                        sheet.Cell(row, 2).Value = item.EmployeeName;
-                        sheet.Cell(row, 3).Value = item.GrossPay;
-                        sheet.Cell(row, 4).Value = item.Deductions;
-                        sheet.Cell(row, 5).Value = item.NetPay;
+        //            foreach (var item in data)
+        //            {
+        //                sheet.Cell(row, 1).Value = item.EmpNumber;
+        //                sheet.Cell(row, 2).Value = item.EmployeeName;
+        //                sheet.Cell(row, 3).Value = item.GrossPay;
+        //                sheet.Cell(row, 4).Value = item.Deductions;
+        //                sheet.Cell(row, 5).Value = item.NetPay;
 
-                        sheet.Cell(row, 3).Style.NumberFormat.Format = "#,##0.00";
-                        sheet.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
-                        sheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 3).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 4).Style.NumberFormat.Format = "#,##0.00";
+        //                sheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0.00";
 
-                        sheet.Cell(row, 6).Value = item.Date.ToString("MMM yyyy");
-                        row++;
-                    }
-                }
-            }
+        //                sheet.Cell(row, 6).Value = item.Date.ToString("MMM yyyy");
+        //                row++;
+        //            }
+        //        }
+        //    }
 
-            sheet.Columns().AdjustToContents();
+        //    sheet.Columns().AdjustToContents();
 
-            using var stream = new MemoryStream();
-            workbook.SaveAs(stream);
-            return stream.ToArray();
-        }
+        //    using var stream = new MemoryStream();
+        //    workbook.SaveAs(stream);
+        //    return stream.ToArray();
+        //}
 
         public Task<byte[]> ExportCooperativeContributionToPdfAsync(List<CooperativeContributionViewModel> data, DateTime start, DateTime end)
         {
@@ -2228,115 +2968,7 @@ namespace FinancialSystemApp.Services
             workbook.SaveAs(stream);
             return Task.FromResult(stream.ToArray());
         }
-        //public byte[] ExportTaxDeductionsToPdf(List<TaxDeductionViewModel> data, DateTime from, DateTime to, string campus1Name, string campus2Name)
-        //{
-        //    var totalTax = data.Sum(x => x.TaxAmount);
-
-        //    return Document.Create(container =>
-        //    {
-        //        container.Page(page =>
-        //        {
-        //            page.Size(PageSizes.A4);
-        //            page.Margin(2, Unit.Centimetre);
-        //            page.DefaultTextStyle(x => x.FontSize(11));
-
-        //            // Header
-        //            page.Header().Column(header =>
-        //            {
-        //                header.Item().AlignCenter().Text("ISOLOG GROUP OF SCHOOLS").Bold().FontSize(14);
-        //                header.Item().AlignCenter().Text("TAX DEDUCTION REPORT").Bold().FontSize(13);
-        //                header.Item().AlignCenter().Text($"From {from:dd MMM yyyy} to {to:dd MMM yyyy}").FontSize(12);
-        //                header.Item().AlignCenter().Text($"Campuses: {campus1Name} & {campus2Name}").FontSize(12);
-        //            });
-
-        //            // Table
-        //            page.Content().PaddingTop(1, Unit.Centimetre).Table(table =>
-        //            {
-        //                table.ColumnsDefinition(columns =>
-        //                {
-        //                    columns.RelativeColumn();     // Employee Name
-        //                    columns.ConstantColumn(100);  // Tax Amount
-        //                });
-
-        //                // Table Header
-        //                table.Header(header =>
-        //                {
-        //                    header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Employee").Bold();
-        //                    header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text("Tax Amount").Bold().AlignRight();
-        //                });
-
-        //                foreach (var item in data)
-        //                {
-        //                    table.Cell().Border(0.5f).Padding(5).Text(item.EmployeeName);
-        //                    table.Cell().Border(0.5f).Padding(5).AlignRight().Text(item.TaxAmount.ToString("C"));
-        //                }
-
-        //                // Total Row
-        //                table.Cell().BorderTop(1).Padding(5).Text("TOTAL").Bold();
-        //                table.Cell().BorderTop(1).Padding(5).AlignRight().Text(totalTax.ToString("C")).Bold();
-        //            });
-
-        //            // Footer
-        //            page.Footer().AlignCenter().Text(x =>
-        //            {
-        //                x.Span("Page ");
-        //                x.CurrentPageNumber();
-        //                x.Span(" of ");
-        //                x.TotalPages();
-        //            });
-        //        });
-        //    }).GeneratePdf();
-        //}
-        //public Task<byte[]> ExportTaxDeductionsToExcelAsync(List<TaxDeductionViewModel> data, DateTime from, DateTime to, string campus1Name, string campus2Name)
-        //{
-        //    using var workbook = new XLWorkbook();
-        //    var worksheet = workbook.Worksheets.Add("Tax Deductions");
-
-        //    int row = 1;
-
-        //    // Title Section
-        //    worksheet.Cell(row++, 1).Value = "ISOLOG GROUP OF SCHOOLS";
-        //    worksheet.Cell(row++, 1).Value = "TAX DEDUCTION REPORT";
-        //    worksheet.Cell(row++, 1).Value = $"From {from:dd MMM yyyy} to {to:dd MMM yyyy}";
-        //    worksheet.Cell(row++, 1).Value = $"Campuses: {campus1Name} & {campus2Name}";
-
-        //    worksheet.Range(1, 1, 4, 2).Merge().Style
-        //        .Font.SetBold().Font.SetFontSize(14)
-        //        .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
-
-        //    row++; // Blank row
-
-        //    // Table Headers
-        //    worksheet.Cell(row, 1).Value = "Employee";
-        //    worksheet.Cell(row, 2).Value = "Tax Amount";
-        //    worksheet.Range(row, 1, row, 2).Style.Font.SetBold();
-        //    row++;
-
-        //    decimal totalTax = 0;
-
-        //    // Data Rows
-        //    foreach (var item in data)
-        //    {
-        //        worksheet.Cell(row, 1).Value = item.EmployeeName;
-        //        worksheet.Cell(row, 2).Value = item.TaxAmount;
-        //        worksheet.Cell(row, 2).Style.NumberFormat.Format = "#,##0.00";
-        //        totalTax += item.TaxAmount;
-        //        row++;
-        //    }
-
-        //    // Total Row
-        //    worksheet.Cell(row, 1).Value = "TOTAL";
-        //    worksheet.Cell(row, 2).Value = totalTax;
-        //    worksheet.Range(row, 1, row, 2).Style.Font.SetBold();
-        //    worksheet.Cell(row, 2).Style.NumberFormat.Format = "#,##0.00";
-
-        //    worksheet.Columns().AdjustToContents();
-
-        //    using var stream = new MemoryStream();
-        //    workbook.SaveAs(stream);
-        //    return Task.FromResult(stream.ToArray());
-        //}
-
+      
 
         public byte[] ExportTaxDeductionsToPdf(List<TaxDeductionViewModel> data, DateTime from, DateTime to, string campus1Name, string campus2Name)
         {
@@ -2438,6 +3070,613 @@ namespace FinancialSystemApp.Services
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);
             return Task.FromResult(stream.ToArray());
+        }
+        // Combined and Campus Payroll
+        // Combined Payroll Report Implementation
+        public async Task<List<CombinedPayrollViewModel>> GetCombinedPayrollReportAsync(DateTime month, int campusId = 0)
+        {
+            var query = _Db.Payrolls
+                .Include(p => p.Campus)
+                .Include(p => p.Employee)
+                .Where(p => p.Month.Month == month.Month && p.Month.Year == month.Year);
+
+            if (campusId > 0)
+            {
+                query = query.Where(p => p.CampusId == campusId);
+            }
+
+            var data = await query
+                .Select(p => new CombinedPayrollViewModel
+                {
+                    CampusName = p.Campus.Name,
+                    Name = p.Employee.Name,
+                    EmpNumber = p.Employee.EmpNumber,
+                    Department = p.Employee.Department,
+                    Position = p.Employee.Position,
+                    Basic = p.BasicSalary,
+                    PtaBonus = p.PtaBonus,
+                    ChristmasBonus = p.ChristmasBonus,
+                    AdditionalPay = p.AdditionalPay,
+                    Tax = p.Tax,
+                    LoanPayment = p.LoanPayment,
+                    SchoolFee = p.SchoolFee,
+                    SocialWelfare = p.SocialWelfare,
+                    Cooperative = p.Cooperative,
+                    OtherCharges = p.OtherCharges,
+                     Gross = p.GrossPay,
+                    Deductions = p.Deductions,
+                    NetPay = p.NetPay
+                })
+                .OrderBy(p => p.CampusName)
+                .ThenBy(p => p.Name)
+                .ToListAsync();
+
+            return data;
+        }
+
+        public async Task<byte[]> GenerateCombinedPayrollPdfAsync(DateTime month, int campusId = 0)
+        {
+            var payrolls = await GetCombinedPayrollReportAsync(month, campusId);
+            return ExportCombinedPayrollToPdf(payrolls, month);
+        }
+
+        private byte[] ExportCombinedPayrollToPdf(List<CombinedPayrollViewModel> payrolls, DateTime month)
+        {
+            var totalGross = payrolls.Sum(x => x.Gross);
+            var totalDeductions = payrolls.Sum(x => x.Deductions);
+            var totalNet = payrolls.Sum(x => x.NetPay);
+
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4.Landscape());
+                    page.Margin(0.75f, Unit.Centimetre);
+                    page.DefaultTextStyle(x => x.FontSize(8));
+
+                    // Header - Fixed syntax
+                    page.Header().AlignCenter().Text(text =>
+                    {
+                        text.Span("ISOLOG GROUP OF SCHOOLS").FontSize(12).Bold();
+                        text.Span(Environment.NewLine);
+                        text.Span($"Combined Payroll Report - {month:MMMM yyyy}").FontSize(10).Bold();
+                    });
+
+                    // Content
+                    page.Content().PaddingTop(0.5f, Unit.Centimetre).Table(table =>
+                    {
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.ConstantColumn(25);   // S/N
+                            columns.ConstantColumn(40);   // Campus
+                            columns.ConstantColumn(65);   // Name
+                            columns.ConstantColumn(35);   // Emp No
+                            columns.ConstantColumn(40);   // Dept
+                            columns.ConstantColumn(45);   // Position
+                            columns.ConstantColumn(45);   // Basic
+                            columns.ConstantColumn(30);   // PTA
+                            columns.ConstantColumn(35);   // Xmas
+                            columns.ConstantColumn(35);   // Add Pay
+                            columns.ConstantColumn(35);   // Tax
+                            columns.ConstantColumn(35);   // Loan
+                            columns.ConstantColumn(35);   // Sch Fee
+                            columns.ConstantColumn(35);   // Soc Wel
+                            columns.ConstantColumn(35);   // Coop
+                            columns.ConstantColumn(35);   // Oth Chg
+                            columns.ConstantColumn(50);   // Gross
+                            columns.ConstantColumn(50);   // Deductions
+                            columns.ConstantColumn(50);   // Net Pay
+                        });
+
+                        // Header
+                        table.Header(header =>
+                        {
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("#").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Campus").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Employee Name").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Emp No").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Dept").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Position").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Basic").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("PTA").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Xmas").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Add Pay").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Tax").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Loan").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Sch Fee").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Soc Wel").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Coop").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Oth Chg").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Gross").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Deductions").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Net Pay").Bold().AlignCenter();
+                        });
+
+                        // Body rows
+                        int serialNo = 1;
+                        foreach (var item in payrolls)
+                        {
+                            table.Cell().Border(0.3f).Padding(2).Text(serialNo.ToString()).AlignCenter();
+                            table.Cell().Border(0.3f).Padding(2).Text(AbbreviateCampus(item.CampusName)).FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(TruncateText(item.Name, 22)).FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.EmpNumber).FontSize(7).AlignCenter();
+                            table.Cell().Border(0.3f).Padding(2).Text(AbbreviateDepartment(item.Department)).FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(TruncateText(item.Position, 18)).FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Basic.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.PtaBonus.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.ChristmasBonus.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.AdditionalPay.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Tax.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.LoanPayment.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.SchoolFee.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.SocialWelfare.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Cooperative.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.OtherCharges.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Gross.ToString("N0")).AlignRight().FontSize(7).Bold();
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Deductions.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.NetPay.ToString("N0")).AlignRight().FontSize(7).Bold();
+                            serialNo++;
+                        }
+
+                        // Footer Totals
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("TOTAL").Bold();
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text(totalGross.ToString("N0")).AlignRight().Bold().FontSize(8);
+                        table.Cell().BorderTop(0.5f).Padding(3).Text(totalDeductions.ToString("N0")).AlignRight().Bold().FontSize(8);
+                        table.Cell().BorderTop(0.5f).Padding(3).Text(totalNet.ToString("N0")).AlignRight().Bold().FontSize(8);
+                    });
+
+                    // Footer
+                    // Corrected Footer - Option 1 (Recommended)
+                    page.Footer().AlignCenter().Text(t =>
+                    {
+                        t.Span("Page ").FontSize(7);
+                        t.CurrentPageNumber().FontSize(7);
+                        t.Span(" of ").FontSize(7);
+                        t.TotalPages().FontSize(7);
+                        t.Span("   |   Generated: ").FontSize(7);
+                        t.Span(DateTime.Now.ToString("dd/MM/yyyy HH:mm")).FontSize(7);
+                    });
+                });
+            }).GeneratePdf();
+        }
+
+        // Helper methods for abbreviation
+        private string AbbreviateCampus(string campusName)
+        {
+            if (string.IsNullOrEmpty(campusName)) return "";
+
+            if (campusName.Contains("Alagbole Primary")) return "Alag Prim";
+            if (campusName.Contains("Alagbole Secondary")) return "Alag Sec";
+            if (campusName.Contains("Morgan Campus")) return "Morgan";
+            if (campusName.Contains("Nursery")) return "Nursery";
+
+            // Truncate to 12 characters if no match
+            return campusName.Length > 12 ? campusName.Substring(0, 10) + ".." : campusName;
+        }
+
+        private string AbbreviateDepartment(string department)
+        {
+            if (string.IsNullOrEmpty(department)) return "";
+
+            if (department.Contains("Teaching")) return "Tch";
+            if (department.Contains("Non-Teaching")) return "Non-Tch";
+            if (department.Contains("Account")) return "Acct";
+            if (department.Contains("Security")) return "Sec";
+            if (department.Contains("Driver")) return "Drv";
+            if (department.Contains("Admin")) return "Admin";
+
+            return department.Length > 8 ? department.Substring(0, 6) + ".." : department;
+        }
+
+        private string TruncateText(string text, int maxLength)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            return text.Length > maxLength ? text.Substring(0, maxLength - 2) + ".." : text;
+        }
+
+        public async Task<byte[]> ExportCombinedPayrollToExcelAsync(DateTime month, int campusId = 0)
+        {
+            var payrolls = await GetCombinedPayrollReportAsync(month, campusId);
+
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Combined Payroll");
+
+            int row = 1;
+
+            // Title
+            var campusName = campusId > 0 ? payrolls.FirstOrDefault()?.CampusName ?? "Selected Campus" : "All Campuses";
+            worksheet.Cell(row, 1).Value = $"ISOLOG GROUP OF SCHOOLS - Combined Payroll Report";
+            worksheet.Range(row, 1, row, 11).Merge().Style
+                .Font.SetBold()
+                .Font.SetFontSize(14)
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+            row++;
+
+            worksheet.Cell(row, 1).Value = $"Month: {month:MMMM yyyy} | Campus: {campusName}";
+            worksheet.Range(row, 1, row, 11).Merge().Style
+                .Font.SetItalic()
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+            row += 2;
+
+            // Header
+            worksheet.Cell(row, 1).Value = "Campus";
+            worksheet.Cell(row, 2).Value = "Name";
+            worksheet.Cell(row, 3).Value = "Emp Number";
+            worksheet.Cell(row, 4).Value = "Department";
+            worksheet.Cell(row, 5).Value = "Position";
+            worksheet.Cell(row, 6).Value = "Basic";
+            worksheet.Cell(row, 7).Value = "PTA Bonus";
+            worksheet.Cell(row, 8).Value = "Christmas Bonus";
+            worksheet.Cell(row, 9).Value = "Additional Pay";
+            worksheet.Cell(row, 10).Value = "Tax";
+            worksheet.Cell(row, 11).Value = "Loan Payment";
+            worksheet.Cell(row, 12).Value = "School Fee";
+            worksheet.Cell(row, 13).Value = "Social Welfare";
+            worksheet.Cell(row, 14).Value = "Cooperative";
+            worksheet.Cell(row, 15).Value = "Other Charges";
+            worksheet.Cell(row, 16).Value = "Allowances";
+            worksheet.Cell(row, 17).Value = "Gross";
+            worksheet.Cell(row, 18).Value = "Deductions";
+            worksheet.Cell(row, 19).Value = "Net Pay";
+
+            worksheet.Range(row, 1, row, 19).Style
+                .Font.SetBold()
+                .Fill.SetBackgroundColor(XLColor.LightGray);
+            row++;
+
+            // Data Rows
+            foreach (var p in payrolls)
+            {
+                worksheet.Cell(row, 1).Value = p.CampusName;
+                worksheet.Cell(row, 2).Value = p.Name;
+                worksheet.Cell(row, 3).Value = p.EmpNumber;
+                worksheet.Cell(row, 4).Value = p.Department;
+                worksheet.Cell(row, 5).Value = p.Position;
+                worksheet.Cell(row, 6).Value = p.Basic;
+                worksheet.Cell(row, 7).Value = p.PtaBonus;
+                worksheet.Cell(row, 8).Value = p.ChristmasBonus;
+                worksheet.Cell(row, 9).Value = p.AdditionalPay;
+                worksheet.Cell(row, 10).Value = p.Tax;
+                worksheet.Cell(row, 11).Value = p.LoanPayment;
+                worksheet.Cell(row, 12).Value = p.SchoolFee;
+                worksheet.Cell(row, 13).Value = p.SocialWelfare;
+                worksheet.Cell(row, 14).Value = p.Cooperative;
+                worksheet.Cell(row, 15).Value = p.OtherCharges;
+                
+                worksheet.Cell(row, 17).Value = p.Gross;
+                worksheet.Cell(row, 18).Value = p.Deductions;
+                worksheet.Cell(row, 19).Value = p.NetPay;
+
+                // Apply number formats
+                for (int col = 6; col <= 19; col++)
+                {
+                    worksheet.Cell(row, col).Style.NumberFormat.Format = "#,##0.00";
+                }
+
+                row++;
+            }
+
+            // Footer Totals
+            worksheet.Cell(row, 1).Value = "TOTAL";
+            worksheet.Cell(row, 16).FormulaA1 = $"=SUM(Q{row - payrolls.Count}:Q{row - 1})";
+            worksheet.Cell(row, 17).FormulaA1 = $"=SUM(R{row - payrolls.Count}:R{row - 1})";
+            worksheet.Cell(row, 18).FormulaA1 = $"=SUM(S{row - payrolls.Count}:S{row - 1})";
+            worksheet.Cell(row, 19).FormulaA1 = $"=SUM(T{row - payrolls.Count}:T{row - 1})";
+
+            worksheet.Range(row, 1, row, 19).Style.Font.SetBold();
+            worksheet.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return stream.ToArray();
+        }
+
+        // Campus Payroll Report Implementation
+        public async Task<List<CampusPayrollReportViewModel>> GetCampusPayrollReportAsync(DateTime month, int campusId)
+        {
+            var query = _Db.Payrolls
+                .Include(p => p.Campus)
+                .Include(p => p.Employee)
+                .Where(p => p.Month.Month == month.Month && p.Month.Year == month.Year && p.CampusId == campusId);
+
+            var data = await query
+                .Select(p => new CampusPayrollReportViewModel
+                {
+                    CampusName = p.Campus.Name,
+                    Name = p.Employee.Name,
+                    EmpNumber = p.Employee.EmpNumber,
+                    Department = p.Employee.Department,
+                    Position = p.Employee.Position,
+                    Basic = p.BasicSalary,
+                    PtaBonus = p.PtaBonus,
+                    ChristmasBonus = p.ChristmasBonus,
+                    AdditionalPay = p.AdditionalPay,
+                    Tax = p.Tax,
+                    LoanPayment = p.LoanPayment,
+                    SchoolFee = p.SchoolFee,
+                    SocialWelfare = p.SocialWelfare,
+                    Cooperative = p.Cooperative,
+                    OtherCharges = p.OtherCharges,
+                    
+                    Gross = p.GrossPay,
+                    Deductions = p.Deductions,
+                    TotalBasicSalary = 0, // Will calculate after
+                    
+                    TotalDeductions = 0,
+                    NetPay = p.NetPay
+                })
+                .OrderBy(p => p.Name)
+                .ToListAsync();
+
+            // Calculate totals
+            if (data.Any())
+            {
+                var totalBasic = data.Sum(x => x.Basic);
+                var totalAllowances = data.Sum(x => x.Allowances);
+                var totalDeductions = data.Sum(x => x.Deductions);
+                var totalNet = data.Sum(x => x.NetPay);
+
+                foreach (var item in data)
+                {
+                    item.TotalBasicSalary = totalBasic;
+                    
+                    item.TotalDeductions = totalDeductions;
+                    item.NetPay = totalNet;
+                }
+            }
+
+            return data;
+        }
+
+        public async Task<byte[]> GenerateCampusPayrollPdfAsync(DateTime month, int campusId)
+        {
+            var payrolls = await GetCampusPayrollReportAsync(month, campusId);
+            return ExportCampusPayrollToPdf(payrolls, month);
+        }
+
+        private byte[] ExportCampusPayrollToPdf(List<CampusPayrollReportViewModel> payrolls, DateTime month)
+        {
+            var totalBasic = payrolls.FirstOrDefault()?.TotalBasicSalary ?? 0;
+            var totalDeductions = payrolls.FirstOrDefault()?.TotalDeductions ?? 0;
+            var totalNet = payrolls.FirstOrDefault()?.NetPay ?? 0;
+            var campusName = payrolls.FirstOrDefault()?.CampusName ?? "";
+
+            return Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4.Landscape());
+                    page.Margin(0.75f, Unit.Centimetre);
+                    page.DefaultTextStyle(x => x.FontSize(8));
+
+                    // Header
+                    page.Header().AlignCenter().Text(text =>
+                    {
+                        text.Span("ISOLOG GROUP OF SCHOOLS").FontSize(12).Bold();
+                        text.Span(Environment.NewLine);
+                        text.Span($"{campusName} Campus - Payroll Report").FontSize(10).Bold();
+                        text.Span(Environment.NewLine);
+                        text.Span($"{month:MMMM yyyy}").FontSize(9);
+                    });
+
+                    page.Content().PaddingTop(0.5f, Unit.Centimetre).Table(table =>
+                    {
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.ConstantColumn(25);   // S/N
+                            columns.ConstantColumn(75);   // Name
+                            columns.ConstantColumn(35);   // Emp No
+                            columns.ConstantColumn(45);   // Dept
+                            columns.ConstantColumn(45);   // Position
+                            columns.ConstantColumn(45);   // Basic
+                            columns.ConstantColumn(30);   // PTA
+                            columns.ConstantColumn(35);   // Xmas
+                            columns.ConstantColumn(35);   // Add Pay
+                            columns.ConstantColumn(35);   // Tax
+                            columns.ConstantColumn(35);   // Loan
+                            columns.ConstantColumn(35);   // Sch Fee
+                            columns.ConstantColumn(35);   // Soc Wel
+                            columns.ConstantColumn(35);   // Coop
+                            columns.ConstantColumn(35);   // Oth Chg
+                            columns.ConstantColumn(50);   // Gross
+                            columns.ConstantColumn(50);   // Deductions
+                            columns.ConstantColumn(50);   // Net Pay
+                        });
+
+                        // Header
+                        table.Header(header =>
+                        {
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("#").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Employee Name").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Emp No").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Department").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Position").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Basic").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("PTA").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Xmas").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Add Pay").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Tax").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Loan").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Sch Fee").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Soc Wel").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Coop").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Oth Chg").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Gross").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Deductions").Bold().AlignCenter();
+                            header.Cell().Background(Colors.Grey.Lighten2).Padding(2).Text("Net Pay").Bold().AlignCenter();
+                        });
+
+                        // Body rows
+                        int serialNo = 1;
+                        foreach (var item in payrolls)
+                        {
+                            table.Cell().Border(0.3f).Padding(2).Text(serialNo.ToString()).AlignCenter();
+                            table.Cell().Border(0.3f).Padding(2).Text(TruncateText(item.Name, 24)).FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.EmpNumber).FontSize(7).AlignCenter();
+                            table.Cell().Border(0.3f).Padding(2).Text(AbbreviateDepartment(item.Department)).FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(TruncateText(item.Position, 18)).FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Basic.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.PtaBonus.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.ChristmasBonus.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.AdditionalPay.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Tax.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.LoanPayment.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.SchoolFee.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.SocialWelfare.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Cooperative.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.OtherCharges.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Gross.ToString("N0")).AlignRight().FontSize(7).Bold();
+                            table.Cell().Border(0.3f).Padding(2).Text(item.Deductions.ToString("N0")).AlignRight().FontSize(7);
+                            table.Cell().Border(0.3f).Padding(2).Text(item.NetPay.ToString("N0")).AlignRight().FontSize(7).Bold();
+                            serialNo++;
+                        }
+
+                        // Footer Totals
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("TOTAL").Bold();
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text(totalBasic.ToString("N0")).AlignRight().Bold().FontSize(8);
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text("");
+                        table.Cell().BorderTop(0.5f).Padding(3).Text(totalDeductions.ToString("N0")).AlignRight().Bold().FontSize(8);
+                        table.Cell().BorderTop(0.5f).Padding(3).Text(totalNet.ToString("N0")).AlignRight().Bold().FontSize(8);
+                    });
+
+                    // Footer
+                    page.Footer().AlignCenter().Text(t =>
+                    {
+                        t.Span("Page ").FontSize(7);
+                        t.CurrentPageNumber().FontSize(7);
+                        t.Span(" of ").FontSize(7);
+                        t.TotalPages().FontSize(7);
+                        t.Span("   |   Generated: ").FontSize(7);
+                        t.Span(DateTime.Now.ToString("dd/MM/yyyy HH:mm")).FontSize(7);
+                    });
+                });
+            }).GeneratePdf();
+        }
+
+        public async Task<byte[]> ExportCampusPayrollToExcelAsync(DateTime month, int campusId)
+        {
+            var payrolls = await GetCampusPayrollReportAsync(month, campusId);
+            var campusName = payrolls.FirstOrDefault()?.CampusName ?? "";
+
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add($"{campusName} Payroll");
+
+            int row = 1;
+
+            // Title
+            worksheet.Cell(row, 1).Value = $"ISOLOG GROUP OF SCHOOLS - {campusName} Campus Payroll Report";
+            worksheet.Range(row, 1, row, 14).Merge().Style
+                .Font.SetBold()
+                .Font.SetFontSize(14)
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+            row++;
+
+            worksheet.Cell(row, 1).Value = $"Month: {month:MMMM yyyy}";
+            worksheet.Range(row, 1, row, 14).Merge().Style
+                .Font.SetItalic()
+                .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
+            row += 2;
+
+            // Header
+            worksheet.Cell(row, 1).Value = "Name";
+            worksheet.Cell(row, 2).Value = "Emp Number";
+            worksheet.Cell(row, 3).Value = "Department";
+            worksheet.Cell(row, 4).Value = "Position";
+            worksheet.Cell(row, 5).Value = "Basic";
+            worksheet.Cell(row, 6).Value = "PTA Bonus";
+            worksheet.Cell(row, 7).Value = "Christmas Bonus";
+            worksheet.Cell(row, 8).Value = "Additional Pay";
+            worksheet.Cell(row, 9).Value = "Tax";
+            worksheet.Cell(row, 10).Value = "Loan Payment";
+            worksheet.Cell(row, 11).Value = "School Fee";
+            worksheet.Cell(row, 12).Value = "Social Welfare";
+            worksheet.Cell(row, 13).Value = "Cooperative";
+            worksheet.Cell(row, 14).Value = "Other Charges";
+            worksheet.Cell(row, 15).Value = "Allowances";
+            worksheet.Cell(row, 16).Value = "Gross";
+            worksheet.Cell(row, 17).Value = "Deductions";
+            worksheet.Cell(row, 18).Value = "Net Pay";
+
+            worksheet.Range(row, 1, row, 18).Style
+                .Font.SetBold()
+                .Fill.SetBackgroundColor(XLColor.LightGray);
+            row++;
+
+            // Data Rows
+            foreach (var p in payrolls)
+            {
+                worksheet.Cell(row, 1).Value = p.Name;
+                worksheet.Cell(row, 2).Value = p.EmpNumber;
+                worksheet.Cell(row, 3).Value = p.Department;
+                worksheet.Cell(row, 4).Value = p.Position;
+                worksheet.Cell(row, 5).Value = p.Basic;
+                worksheet.Cell(row, 6).Value = p.PtaBonus;
+                worksheet.Cell(row, 7).Value = p.ChristmasBonus;
+                worksheet.Cell(row, 8).Value = p.AdditionalPay;
+                worksheet.Cell(row, 9).Value = p.Tax;
+                worksheet.Cell(row, 10).Value = p.LoanPayment;
+                worksheet.Cell(row, 11).Value = p.SchoolFee;
+                worksheet.Cell(row, 12).Value = p.SocialWelfare;
+                worksheet.Cell(row, 13).Value = p.Cooperative;
+                worksheet.Cell(row, 14).Value = p.OtherCharges;
+                worksheet.Cell(row, 15).Value = p.Allowances;
+                worksheet.Cell(row, 16).Value = p.Gross;
+                worksheet.Cell(row, 17).Value = p.Deductions;
+                worksheet.Cell(row, 18).Value = p.NetPay;
+
+                // Apply number formats
+                for (int col = 5; col <= 18; col++)
+                {
+                    worksheet.Cell(row, col).Style.NumberFormat.Format = "#,##0.00";
+                }
+
+                row++;
+            }
+
+            // Footer Totals
+            if (payrolls.Any())
+            {
+                worksheet.Cell(row, 1).Value = "TOTAL";
+                worksheet.Cell(row, 15).FormulaA1 = $"=SUM(O{row - payrolls.Count}:O{row - 1})";
+                worksheet.Cell(row, 16).FormulaA1 = $"=SUM(P{row - payrolls.Count}:P{row - 1})";
+                worksheet.Cell(row, 17).FormulaA1 = $"=SUM(Q{row - payrolls.Count}:Q{row - 1})";
+                worksheet.Cell(row, 18).FormulaA1 = $"=SUM(R{row - payrolls.Count}:R{row - 1})";
+                worksheet.Range(row, 1, row, 18).Style.Font.SetBold();
+            }
+
+            worksheet.Columns().AdjustToContents();
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return stream.ToArray();
         }
 
     }
